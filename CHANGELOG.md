@@ -16,4 +16,9 @@ tag, newest first, and nothing under `Unreleased` that is already released.
 - Initial scaffold: skill validator, bundler, lean example skill under
   `skills/example/`, and the documentation set.
 
+### Fixed
+
+- Skill archives list their files in the same order on every platform: the
+  bundle sorted `Path` objects, which Windows compares case-insensitively.
+
 [unreleased]: https://github.com/jr2804/disk-cleaner-skill/compare

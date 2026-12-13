@@ -79,11 +79,12 @@ def _members(skill: Skill, prefix: str) -> list[tuple[Path, str]]:
 def iter_skill_files(directory: Path) -> list[Path]:
     """Return the files of one skill directory that belong in an archive.
 
-    Paths are relative to ``directory`` and sorted, so archive contents are
-    reproducible. Caches and OS noise are skipped.
+    Paths are relative to ``directory`` and sorted by their POSIX string, so the
+    archive contents are reproducible on every platform (``Path`` comparison is
+    case-insensitive on Windows). Caches and OS noise are skipped.
     """
     files: list[Path] = []
-    for path in sorted(directory.rglob("*")):
+    for path in sorted(directory.rglob("*"), key=lambda item: item.as_posix()):
         if not path.is_file():
             continue
         relative = path.relative_to(directory)
