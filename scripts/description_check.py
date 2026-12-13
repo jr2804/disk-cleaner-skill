@@ -100,7 +100,7 @@ def send_request(payload: dict) -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request) as response:
+        with urllib.request.urlopen(request) as response:  # noqa: S310 - API_URL is a hard-coded https address
             return json.load(response)
     except (urllib.error.URLError, OSError, json.JSONDecodeError) as error:
         print(f"skills-description-check: API request failed: {error}", file=sys.stderr)
