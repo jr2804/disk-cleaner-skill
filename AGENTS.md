@@ -1,6 +1,8 @@
 # Disk Cleaner Skill
 
-A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows
+A safety-first agent skill that reclaims disk space: scan the whole machine, sort
+what can go into risk tiers, and delete only what the user approves. Windows first,
+Linux and macOS supported.
 
 ## Skills
 
@@ -114,17 +116,35 @@ change. Summary:
 
 _Always-injected_ — keep minimal. Everything else → `.agents/` files.
 
-[Fill with 5–10 essential, frequently-broken rules specific to this project.]
+- Skill scripts are portable: standard library only, PEP 723 metadata, run with
+  `uv run`, and never an import of `disk_cleaner_skill` — the validator rejects it.
+- A skill change is done when `mise run skills-validate-strict`, `mise run
+  skills-check`, `uv run pytest` and a `CHANGELOG.md` entry under `Unreleased`
+  all pass. `mise test` caches on `src/**` and `tests/**` and therefore skips
+  skill tests: run `uv run pytest` after editing `skills/`.
+- Windows is the lead platform: every script and task has to work there. No
+  `rm -rf` or other POSIX-only shell in a task (`scripts/clean_artifacts.py`
+  replaced exactly that); count links with `os.lstat`, because `DirEntry.stat`
+  reports a link count of zero on Windows.
+- The safety model is not negotiable: deletion happens only for catalogue rules in
+  `skills/disk-cleanup/scripts/dclean/` behind an explicit approval, never in a
+  scan, a report or a test.
+- Do not run `ruff check --fix` over `skills/*/tests`: with this `ruff.toml` the
+  unsafe E402 fix moves imports above `sys.path.insert` and breaks collection.
+  `ruff format` is safe.
+- Generated paths stay out of git: `dist/`, `htmlcov/`, `coverage.xml`,
+  `.coverage`, `.agents/plans/`.
 
 ## Child DOX Index
 
-Start lean. Add child AGENTS.md entries incrementally when boundaries become durable.
-
-Top-level boundaries in this project:
+Only `skills/` has a contract of its own today (`skills/AGENTS.md`, authoring rules
+for published skills). Add a child AGENTS.md when another boundary grows rules that
+its own files need; until then these boundaries are described here.
 
 - `src/disk_cleaner_skill/` (primary package code)
 - `skills/` (published skills; child contract `skills/AGENTS.md`)
 - `tests/` (test suite)
+- `scripts/` (entry points over the package)
 - `.config/mise/` (task/tooling configuration)
 - `.config/mise/conf.d/` (dev-feature MCP and skills task fragments)
 
