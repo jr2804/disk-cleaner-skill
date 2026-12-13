@@ -21,6 +21,7 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | Skillset declaration   | `skillsets.toml`                                                | `[skillsets.<name>]`, `sources`, `include`      |
 | Skillset validation    | `src/disk_cleaner_skill/skillsets.py`  | `SKILLSET_KEYS`, `SOURCE_KEYS`                  |
 | Skillset tasks         | `.config/mise/conf.d/skillsets.toml`                            | `[tasks.skillsets-validate]`, ...              |
+| Cleanup catalogue      | `skills/disk-cleanup/scripts/dclean/rules.py`                   | `Rule`, `ArtifactRule`, `TIERS`              |
 | Project metadata       | `pyproject.toml`                                                | `[project]`, `[tool.pytest.ini_options]`        |
 | Linter/formatter       | `ruff.toml`                                                     | Ruff rule selection, line length                |
 | Type checker           | `ty.toml`                                                       | ty strictness                                   |

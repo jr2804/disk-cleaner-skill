@@ -28,6 +28,13 @@ complete, working reference:
 cp -r skills/example skills/<your-skill-name>   # then rewrite it
 ```
 
+### Published skills
+
+- **[disk-cleanup](skills/disk-cleanup/SKILL.md)** scans every local drive,
+  sorts what can go into risk tiers and deletes only what the user approves.
+  Windows first (with or without elevation), Linux and macOS supported. The
+  full scan is one command: `uv run skills/disk-cleanup/scripts/scan.py`.
+
 Skills may also be grouped in category directories
 (`skills/<category>/<name>/SKILL.md`), at most three levels deep. A directory
 that holds a `SKILL.md` is one skill and shadows everything below it, and

@@ -15,6 +15,16 @@ tag, newest first, and nothing under `Unreleased` that is already released.
 
 - Initial scaffold: skill validator, bundler, lean example skill under
   `skills/example/`, and the documentation set.
+- `disk-cleanup` skill, a meta skill built from eight researched cleanup
+  projects: `scan.py` measures every local drive (through the Everything index
+  on Windows when available), sorts the findings into safe, rebuild, review,
+  manual and system tiers and writes an approvable plan; `clean.py` executes
+  approved ids only (dry-run by default, every target re-derived from the
+  catalogue, review items go to the Trash); `debloat.py` inventories Windows
+  apps, features, services and start-up entries; `report.py` renders an
+  offline checklist; `toolcheck.py` reports installed tools and every install
+  option. Nine references cover safety, Windows, de-bloating, developer
+  artifacts, relocation, Linux, macOS, tools and credits.
 
 ### Fixed
 
