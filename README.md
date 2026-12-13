@@ -67,7 +67,7 @@ the repository package.
 - Start from the example: `cp -r skills/example skills/<your-skill-name>`
 - Format rules and checklist: [`docs/authoring.md`](AGENTS.md)
 - Per-skill rules for agents: [`skills/AGENTS.md`](skills/AGENTS.md)
-- Publishing and versioning: [`docs/publishing.md`](README.md#publishing)
+- Publishing and versioning: [Publishing](README.md#publishing)
 
 The repository package (`disk_cleaner_skill`) holds the tooling around the
 skills: frontmatter validation, link checks, layout checks (category
@@ -100,7 +100,17 @@ publishes with `uvx skillsets-mcp install <owner>/<repo>`.
 The file belongs to you after the first render — `copier update` never
 overwrites it. `mise run skillsets-validate` checks it offline,
 `mise run skillsets-check` resolves it with `skillsets-mcp`. Details:
-[`docs/publishing.md`](README.md#publishing)
+[Publishing](README.md#publishing)
+
+## Publishing
+
+- Releases are git tags (`vX.Y.Z`). The package version is derived from them and
+  the skill archives are named after it; without a tag the version is `0.0.0`.
+- `mise run skills-bundle` writes `dist/<skill>-<version>.zip` as the reviewable
+  release assets.
+- Consumers install with `npx skills add <owner>/<repo>[@vX.Y.Z] [--skill <name>]`,
+  or serve the skillsets with `uvx skillsets-mcp install <owner>/<repo>`.
+- `CHANGELOG.md` carries one entry per tag; nothing released stays under `Unreleased`.
 
 ## Tasks
 
