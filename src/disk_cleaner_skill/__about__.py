@@ -5,7 +5,7 @@ from __future__ import annotations
 from importlib.metadata import PackageNotFoundError, version
 
 __title__ = "disk_cleaner_skill"
-__description__ = "A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows "
+__description__ = "A safety-first agent skill that reclaims disk space: scan, sort by risk, delete only what is approved."
 __author__ = "Jan.Reimes"
 __email__ = "github@jan-reimes.de"
 __license__ = "MIT"

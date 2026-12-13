@@ -1,7 +1,7 @@
 [project]
 name = "disk-cleaner-skill"
 dynamic = ["version"]
-description = "A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows "
+description = "A safety-first agent skill that reclaims disk space: scan, sort by risk, delete only what is approved."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.13"

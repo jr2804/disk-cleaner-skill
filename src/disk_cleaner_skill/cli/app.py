@@ -24,7 +24,7 @@ def _get_version() -> str:
 
 app = App(
     name="disk-cleaner-skill",
-    help="A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows ",
+    help="A safety-first agent skill that reclaims disk space: scan, sort by risk, delete only what is approved.",
     version=_version_banner,
     version_flags=["--version", "-v"],
 )

@@ -13,7 +13,7 @@
 
 [skillsets.all]
 title = "Disk Cleaner Skill"
-description = "A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows "
+description = "A safety-first agent skill that reclaims disk space on Windows, Linux and macOS"
 sources = ["./skills"]
 
 # A category directory is a source of its own, and skillsets compose — but a

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "disk-cleaner-skill",
-  "description": "A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows ",
+  "description": "A safety-first agent skill that reclaims disk space: scan, sort by risk, delete only what is approved.",
   "author": {
     "name": "Jan.Reimes",
     "email": "github@jan-reimes.de"
