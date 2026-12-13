@@ -1,0 +1,11 @@
+{
+  "roots": ["skills"],
+  "rules": {
+    "frontmatter.name_matches_directory": "off"
+  },
+  "limits": {
+    "maxNameChars": 64,
+    "maxDescriptionChars": 1024,
+    "maxBodyLines": 500
+  }
+}

@@ -1,0 +1,28 @@
+# Changes here will be overwritten by Copier.
+# Do not edit by hand: run `copier update` instead.
+_commit: 9fdd85b
+_src_path: https://github.com/jr2804/copier-skill-project.git
+author: Jan.Reimes
+author_email: github@jan-reimes.de
+auto_setup_mise: false
+auto_sync_uv: sync-dev
+description: 'A generic agent skill to keep disk clean of garbage, temp file, obsolete
+  cache data, etc. on Windows '
+enable_cli: true
+enable_docs: false
+feature_groups: dev,tracking,general,authoring,coding,docs
+include_format_tasks: true
+include_github_actions: false
+include_lint_tasks: true
+include_mcp_tasks: true
+include_portable_plugin: true
+include_quality_tasks: true
+include_skillsets: true
+layout: src
+license: MIT
+package_slug: disk_cleaner_skill
+project_slug: disk-cleaner-skill
+project_title: Disk Cleaner Skill
+python_version: '3.13'
+repo_url: https://github.com/jr2804/disk-cleaner-skill
+

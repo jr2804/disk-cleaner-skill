@@ -1,0 +1,30 @@
+[tasks.skills-validate]
+description = "Validate SKILL.md frontmatter, structure and local links"
+run = "uv run python scripts/validate_skills.py"
+
+[tasks.skills-validate-strict]
+description = "Validate skills and fail on warnings too (used by CI)"
+run = "uv run python scripts/validate_skills.py --strict"
+
+[tasks.skills-bundle]
+description = "Bundle every skill into dist/<name>-<version>.zip"
+run = "uv run python scripts/bundle_skills.py --destination dist"
+
+[tasks.skills-description-check]
+description = "Ask a calibrated model whether each description says when to use the skill (needs TYPESAFE_API_KEY)"
+run = "uv run python scripts/description_check.py"
+
+# Independent second opinion from thedaviddias/skill-check: broader rule set,
+# 0-100 quality scores, and deterministic --fix. Advisory — errors fail, but
+# warnings (phrasing, links) stay informational; skills-validate is the gate.
+[tasks.skills-check]
+description = "Lint skills with skill-check (quality scores, independent rules)"
+run = "skill-check check --no-security-scan"
+
+[tasks.skills-check-fix]
+description = "Apply skill-check's safe automatic fixes (frontmatter order, formatting)"
+run = "skill-check check --fix --no-security-scan"
+
+[tasks.skills-check-security]
+description = "Run skill-check's security scan (downloads scanner dependencies)"
+run = "skill-check security-scan ."

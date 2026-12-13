@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "disk-cleaner-skill",
+  "description": "A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows ",
+  "author": {
+    "name": "Jan.Reimes",
+    "email": "github@jan-reimes.de"
+  },
+  "repository": "https://github.com/jr2804/disk-cleaner-skill",
+  "homepage": "https://github.com/jr2804/disk-cleaner-skill",
+  "license": "MIT"
+}

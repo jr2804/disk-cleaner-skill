@@ -1,0 +1,27 @@
+# mise configuration
+# Task definitions are in conf.d/*.toml files (automatically loaded by mise)
+[tools]
+# basic frameworks that should always be available
+node = "latest"
+bun = "latest"
+
+# Linter/formatter/type checker tools
+"ruff" = "latest"
+"ty" = "latest"
+"rumdl" = "latest"
+"pypi:git+https://github.com/jr2804/pyreorder.git" = "latest"
+"pypi:codespell" = "latest"
+
+# Agent-skill linter (https://github.com/thedaviddias/skill-check): a second,
+# independent opinion on SKILL.md structure, descriptions and links.
+"npm:skill-check" = "latest"
+
+# CLI tools rg and tree-cli -> use `rg --files | tree-cli --fromfile` to get a nice tree view of the project files
+ripgrep = "latest"
+"github:peteretelej/tree" = { version = "latest", rename_exe = "tree-cli" }
+
+[settings.npm]
+package_manager = "bun"
+
+[settings.pypi]
+uvx = true

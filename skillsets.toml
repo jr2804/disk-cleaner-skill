@@ -1,0 +1,39 @@
+# Skillsets — named sets of skill sources served over MCP by skillsets-mcp.
+#
+# One table per skillset. `sources` are directories or repositories; a relative
+# path resolves against this file's directory, so `./skills` is every skill in
+# this repository. `include` composes skillsets. A consumer installs the whole
+# file with:
+#
+#   uvx skillsets-mcp install <owner>/<repo>
+#
+# This file is yours after the first render: copier never overwrites it.
+# Validate with `mise run skillsets-validate`. pyproject.toml advertises it in
+# [tool.skillsets] configs, which is what `skillsets-mcp install` reads first.
+
+[skillsets.all]
+title = "Disk Cleaner Skill"
+description = "A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows "
+sources = ["./skills"]
+
+# A category directory is a source of its own, and skillsets compose — but a
+# skillset must never serve the same skill twice, so compose categories with
+# each other, not with `all`:
+#
+# [skillsets.writing]
+# title = "Writing"
+# description = "The writing skills of Disk Cleaner Skill."
+# sources = ["./skills/writing"]
+#
+# [skillsets.coding]
+# sources = ["./skills/coding"]
+#
+# [skillsets.curated]
+# include = ["writing", "coding"]
+
+# Skills from another repository: a git source, pinned to a commit when a
+# consumer installs it.
+#
+# [skillsets.with-shared]
+# include = ["all"]
+# sources = ["acme/skill-library/skills/shared"]

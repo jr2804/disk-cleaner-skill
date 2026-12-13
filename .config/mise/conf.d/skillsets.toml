@@ -1,0 +1,14 @@
+[tasks.skillsets-validate]
+description = "Validate skillsets.toml offline (schema, local sources, include graph)"
+run = "uv run python scripts/validate_skillsets.py"
+
+[tasks.skillsets-validate-strict]
+description = "Validate skillsets and fail on warnings too (used by CI)"
+run = "uv run python scripts/validate_skillsets.py --strict"
+
+# The real resolver: skillsets-mcp resolves every declared skillset against its
+# cache. Run `uvx skillsets-mcp sync` first when a skillset names a git source;
+# the offline skillsets-validate above stays the gate.
+[tasks.skillsets-check]
+description = "Resolve every skillset with skillsets-mcp (reads its cache, never the network)"
+run = "uvx skillsets-mcp check --config skillsets.toml"
