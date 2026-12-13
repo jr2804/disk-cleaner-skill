@@ -134,7 +134,7 @@ def _measure_rule(
         result = sizes.measure(
             path,
             cutoff=cutoff,
-            deadline=deadline,
+            deadline=None,
             allocated=allocated,
             file_glob=rule.file_glob,
             recursive=rule.recursive,
@@ -331,12 +331,13 @@ def _table(items: list[dict[str, Any]], min_size: int, rows_per_tier: int) -> tu
             notes.append("size may be hard links into the uv cache: venvs.py shows the real share")
         if item.get("manifest") is False:
             notes.append("no manifest")
+        unmeasured = item["partial"] and not item["files"]
         rows.append(
             [
                 item["id"],
                 item["tier"],
-                text.human(item["bytes"]),
-                text.human(item["eligible_bytes"]) if item["eligible_bytes"] is not None else "-",
+                "not measured" if unmeasured else text.human(item["bytes"]),
+                "-" if unmeasured or item["eligible_bytes"] is None else text.human(item["eligible_bytes"]),
                 item["title"],
                 "; ".join(notes),
             ]
@@ -470,6 +471,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
         )
     for warning in warnings:
         print(f"note: {warning}")
+    if args.max_seconds > 0 and any(item["partial"] for item in items if item["kind"] == "rule"):
+        print("note: a rule walk hit the time budget; its size is a lower bound")
+    print("note: --max-seconds limits the folder walk; rule measurements always run to completion")
     blocked = [item["id"] for item in items if item.get("needs_elevation")]
     if blocked:
         print(f"note: {len(blocked)} item(s) need an elevated scan for real sizes: {', '.join(blocked)}")
