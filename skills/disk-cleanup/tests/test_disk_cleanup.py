@@ -158,16 +158,19 @@ def test_scan_prints_the_rule_catalogue() -> None:
     assert any(key in done.stdout for key in ("win.user-temp", "lin.user-tmp", "mac.user-caches"))
 
 
-def test_venv_judge_separates_stale_copies_from_cross_volume_copies() -> None:
+def test_venv_judge_names_the_link_mode_a_relink_should_use() -> None:
     venvs = _load("venvs")
-    copies = {"bytes": 100, "copied": 100, "hardlinked": 0, "linked": 0, "files": 10, "denied": 0, "partial": 0}
-    assert venvs.judge(copies, True, cache_same_volume=True)[0] == "stale"
-    assert venvs.judge(copies, True, cache_same_volume=False)[0] == "copies"
-    assert venvs.judge(copies, False, cache_same_volume=True)[0] == "copies"
+    copies = {"bytes": 100, "copied": 100, "hardlinked": 0, "linked": 0, "files": 10, "denied": 0, "partial": 0, "sampled": 10}
+    assert venvs.judge(copies, True, cache_same_volume=True)[0] == "hardlink"
+    assert venvs.judge(copies, True, cache_same_volume=False)[0] == "symlink"
+    assert venvs.judge(copies, False, cache_same_volume=True)[0] == "foreign"
     assert venvs.judge(dict(copies, copied=0, hardlinked=100), True, cache_same_volume=True)[0] == "efficient"
     assert venvs.judge(dict(copies, copied=0, linked=10), True, cache_same_volume=True)[0] == "symlinked"
-    env = venvs.Env("venv-001", "x", "x", "uv 0.9.25", verdict="stale")
+    assert venvs.judge(dict(copies, copied=30, hardlinked=70), True, cache_same_volume=True)[0] == "hardlink"
+    env = venvs.Env("venv-001", "x", "x", "uv 0.9.25", verdict="hardlink")
     assert env.command.endswith("--link-mode hardlink --reinstall")
+    env.verdict = "symlink"
+    assert env.command.endswith("--link-mode symlink --reinstall")
 
 
 def test_cache_rules_follow_the_tool_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -192,18 +195,42 @@ def test_measure_reports_bytes_shared_through_hard_links(tmp_path: Path) -> None
     assert result.exclusive_bytes == 2
 
 
-def test_venv_sample_and_walk_agree_on_a_copied_tree(tmp_path: Path) -> None:
-    venvs = _load("venvs")
+def _fake_venv(tmp_path: Path) -> Path:
     packages = tmp_path / ".venv" / "Lib" / "site-packages" / "pkg"
     packages.mkdir(parents=True)
     config = tmp_path / ".venv" / "pyvenv.cfg"
     config.write_text("home = x\nuv = 0.9.25\n", encoding="utf-8")
     for index in range(20):
         (packages / f"m{index}.py").write_text("x" * 10, encoding="utf-8")
-    walked = venvs.classify(str(tmp_path / ".venv"))
-    sampled = venvs.sample_counts(str(tmp_path / ".venv"), 200, 5)
-    assert (walked["copied"], walked["hardlinked"]) == (200 + config.stat().st_size, 0)  # pyvenv.cfg counts too
+    return config
+
+
+def test_venv_walk_and_tree_sample_agree_on_a_copied_tree(tmp_path: Path) -> None:
+    venvs = _load("venvs")
+    config = _fake_venv(tmp_path)
+    venv = str(tmp_path / ".venv")
+    walked = venvs.classify(venv)
+    sampled = venvs.tree_sample_counts(venv, 200, 5)
+    assert (walked["copied"], walked["hardlinked"]) == (200 + config.stat().st_size, 0)
     assert (sampled["copied"], sampled["hardlinked"]) == (200, 0)
-    env = venvs.inspect(str(tmp_path / ".venv"), 200, None, full=False, sample=5, deadline=None)
-    assert env.sampled and env.made_by == "uv 0.9.25" and env.verdict == "stale"
-    assert [path for path, _ in venvs.find_environments(str(tmp_path), False)] == [str(tmp_path / ".venv")]
+    env = venvs.inspect(venv, None, None, full=False, sample=5, deadline=None)
+    assert not env.sampled and env.made_by == "uv 0.9.25" and env.verdict == "hardlink"
+    assert [path for path, _ in venvs.find_environments(str(tmp_path), False)] == [venv]
+
+
+def test_venv_index_sample_splits_by_large_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    venvs = _load("venvs")
+    venv = tmp_path / ".venv"
+    venv.mkdir()
+    (venv / "pyvenv.cfg").write_text("uv = 0.9.25\n", encoding="utf-8")
+    linked = venv / "big-linked.bin"
+    linked.write_bytes(b"x" * 1000)
+    os.link(linked, venv / "big-linked-2.bin")
+    copied = venv / "big-copied.bin"
+    copied.write_bytes(b"x" * 3000)
+    entries = [everything.Entry(str(linked), 1000), everything.Entry(str(venv / "big-linked-2.bin"), 1000), everything.Entry(str(copied), 3000)]
+    monkeypatch.setattr(venvs.everything, "files", lambda *args, **kwargs: entries)
+    counts = venvs.index_sample_counts(str(venv), 6000, 100)
+    assert counts["sampled"] == 2
+    assert (counts["copied"], counts["hardlinked"], counts["bytes"]) == (4500, 1500, 6000)
+    assert venvs.inspect(str(venv), 6000, None, full=False, sample=100, deadline=None).verdict == "hardlink"

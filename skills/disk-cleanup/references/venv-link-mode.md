@@ -39,18 +39,18 @@ uv run scripts/venvs.py --apply venv-003 --execute
 | verdict     | meaning                                                        | way out                                    |
 | ----------- | -------------------------------------------------------------- | ------------------------------------------ |
 | `efficient` | mostly hard links into the cache                               | none needed; deleting frees little         |
-| `stale`     | full copies although the cache is on the same volume           | re-link to hard links: no drawback         |
-| `copies`    | full copies because the cache is on another volume             | symlinks (see below) or move the cache     |
+| `hardlink`  | copies although the cache is on the same volume                | re-link to hard links: no drawback         |
+| `symlink`   | copies because the cache is on another volume                   | symlinks (see below) or move the cache     |
 | `symlinked` | already symlinked                                              | never run `uv cache clean` on this machine |
-| `mixed`     | partly linked, partly copied                                   | little to gain                             |
+| `foreign`   | copies from an environment uv did not make                      | delete it, or recreate it with uv          |
 | `empty`     | no packages                                                    | delete if unused                           |
 
-By default an environment of at least 50 MB is measured from a sample of up to
-3000 files. The sample is drawn breadth-first from up to 20 000 enumerated
-files, so every package contributes, and scaled with the size the Everything
-index reports: a few seconds per large environment, minutes for many.
-`--full` walks every file. Without the index (Linux, macOS, no Everything) every
-file is walked with a time budget per environment.
+By default an environment of at least 50 MB is estimated from its largest files
+that the Everything index knows (up to 1000 files of at least 64 KB, which carry
+most of the bytes) and scaled with the index size. If the index knows no such
+file, a spread of up to 1000 enumerated files is used instead. `--full` walks
+every file. Without the index (Linux, macOS, no Everything) every file is walked
+with a time budget per environment.
 
 ## Re-linking an existing environment
 
