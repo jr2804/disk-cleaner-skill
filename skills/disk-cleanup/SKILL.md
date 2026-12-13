@@ -39,7 +39,8 @@ Then:
 
 Arguments narrow the scope: a drive (`D:`) becomes `--drives D:`, a folder becomes
 `scan.py --tree <folder>` and `scan.py --big-files <folder>`, "de-bloat" or "Windows features"
-leads to `debloat.py`, "which tools" to `toolcheck.py`.
+leads to `debloat.py`, "which tools" to `toolcheck.py`, "why is this `.venv`
+so large" to `venvs.py`.
 
 ## Scripts
 
@@ -49,6 +50,7 @@ Run every script with `uv run` from this skill directory. All are standard libra
 | -------------- | --------------------------------------------------------- | ---------------------------------------------------------- |
 | `scan.py`      | measure, classify by tier, write the plan                 | deletes or changes anything but its own plan file           |
 | `clean.py`     | execute approved ids; dry-run unless `--execute`          | deletes protected paths, widens the catalogue, kills apps   |
+| `venvs.py`     | Python environments by link mode; re-link uv copies       | changes anything without `--apply <id> --execute`           |
 | `debloat.py`   | inventory Windows apps, features, services, start-up       | removes, disables or stops anything                        |
 | `report.py`    | render the plan as an offline HTML checklist              | makes requests, stores choices, deletes                    |
 | `toolcheck.py` | report installed tools and install options                 | installs without `--install <tool> --yes`                   |
@@ -128,6 +130,8 @@ Read the one you need, when you need it:
   features, services, start-up entries; what not to do.
 - [references/developers.md](references/developers.md): build output, dependencies, package
   caches, models, containers, Git, duplicates.
+- [references/venv-link-mode.md](references/venv-link-mode.md): why a `.venv` costs less
+  than it looks, and how to re-link copies.
 - [references/relocation.md](references/relocation.md): moving regrowing paths off the full drive.
 - [references/linux.md](references/linux.md) and [references/macos.md](references/macos.md):
   hotspots and playbooks for the other systems.

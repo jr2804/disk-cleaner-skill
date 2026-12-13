@@ -24,6 +24,9 @@ read in December 2026 and contributed something that is in this skill.
 - `MyHelperTools/src/myhelpertools/clean_temp_files.py` by Jan.Reimes (a private helper repository):
   temp files are leftovers when they were last touched before the previous boot; empty folders
   are removed afterwards.
+- The uv reference for [`--link-mode`](https://docs.astral.sh/uv/reference/cli/#uv-run--link-mode):
+  the link modes, their defaults per platform and the warning about symlinks, which
+  [venv-link-mode.md](venv-link-mode.md) builds on.
 - The catalogues of [mise](https://mise.jdx.dev/), [winget](https://learn.microsoft.com/windows/package-manager/winget/),
   [Scoop](https://scoop.sh/), [Chocolatey](https://chocolatey.org/), [crates.io](https://crates.io/),
   the Go module proxy and npm, used to verify every install option in [tools.md](tools.md).

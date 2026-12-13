@@ -30,6 +30,8 @@ tag, newest first, and nothing under `Unreleased` that is already released.
   found; added winget, Chocolatey, Scoop, mise, Poetry, Deno, Go build, NuGet
   HTTP, Corepack, Yarn Berry, node-gyp, Electron and pipx caches. Store app
   `LocalCache` folders moved to the manual tier because they can hold logins.
+- `venvs.py` inventories Python environments by link mode (copied, hard-linked,
+  symlinked) and re-links uv copies to hard links or, across volumes, symlinks.
 
 ### Fixed
 

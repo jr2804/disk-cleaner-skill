@@ -16,10 +16,11 @@ import pytest
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS = SKILL_DIR / "scripts"
-SCRIPT_NAMES = ("scan.py", "clean.py", "debloat.py", "report.py", "toolcheck.py")
+SCRIPT_NAMES = ("scan.py", "clean.py", "debloat.py", "report.py", "toolcheck.py", "venvs.py")
 sys.path.insert(0, str(SCRIPTS))
 
-from dclean import everything, rules as catalogue, safety, sizes, sysinfo, text  # noqa: E402
+from dclean import everything, safety, sizes, sysinfo, text  # noqa: E402
+from dclean import rules as catalogue  # noqa: E402
 
 
 def _load(name: str) -> ModuleType:
@@ -157,15 +158,16 @@ def test_scan_prints_the_rule_catalogue() -> None:
     assert any(key in done.stdout for key in ("win.user-temp", "lin.user-tmp", "mac.user-caches"))
 
 
-def test_measure_reports_bytes_shared_through_hard_links(tmp_path: Path) -> None:
-    first = tmp_path / "a.txt"
-    first.write_text("abc")
-    os.link(first, tmp_path / "b.txt")
-    (tmp_path / "c.txt").write_text("de")
-    result = sizes.measure(str(tmp_path), cutoff=None)
-    assert result.hardlinks == 1
-    assert result.shared_bytes == 3
-    assert result.exclusive_bytes == 2
+def test_venv_judge_separates_stale_copies_from_cross_volume_copies() -> None:
+    venvs = _load("venvs")
+    copies = {"bytes": 100, "copied": 100, "hardlinked": 0, "linked": 0, "files": 10, "denied": 0, "partial": 0}
+    assert venvs.judge(copies, True, cache_same_volume=True)[0] == "stale"
+    assert venvs.judge(copies, True, cache_same_volume=False)[0] == "copies"
+    assert venvs.judge(copies, False, cache_same_volume=True)[0] == "copies"
+    assert venvs.judge(dict(copies, copied=0, hardlinked=100), True, cache_same_volume=True)[0] == "efficient"
+    assert venvs.judge(dict(copies, copied=0, linked=10), True, cache_same_volume=True)[0] == "symlinked"
+    env = venvs.Env("venv-001", "x", "x", "uv 0.9.25", verdict="stale")
+    assert env.command.endswith("--link-mode hardlink --reinstall")
 
 
 def test_cache_rules_follow_the_tool_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -177,3 +179,31 @@ def test_cache_rules_follow_the_tool_environment(monkeypatch: pytest.MonkeyPatch
     assert catalogue.rule_paths(rule) == [moved]
     monkeypatch.delenv("UV_CACHE_DIR")
     assert catalogue.env_map()["UVCACHE"] != moved
+
+
+def test_measure_reports_bytes_shared_through_hard_links(tmp_path: Path) -> None:
+    first = tmp_path / "a.txt"
+    first.write_text("abc")
+    os.link(first, tmp_path / "b.txt")
+    (tmp_path / "c.txt").write_text("de")
+    result = sizes.measure(str(tmp_path), cutoff=None)
+    assert result.hardlinks == 1
+    assert result.shared_bytes == 3
+    assert result.exclusive_bytes == 2
+
+
+def test_venv_sample_and_walk_agree_on_a_copied_tree(tmp_path: Path) -> None:
+    venvs = _load("venvs")
+    packages = tmp_path / ".venv" / "Lib" / "site-packages" / "pkg"
+    packages.mkdir(parents=True)
+    config = tmp_path / ".venv" / "pyvenv.cfg"
+    config.write_text("home = x\nuv = 0.9.25\n", encoding="utf-8")
+    for index in range(20):
+        (packages / f"m{index}.py").write_text("x" * 10, encoding="utf-8")
+    walked = venvs.classify(str(tmp_path / ".venv"))
+    sampled = venvs.sample_counts(str(tmp_path / ".venv"), 200, 5)
+    assert (walked["copied"], walked["hardlinked"]) == (200 + config.stat().st_size, 0)  # pyvenv.cfg counts too
+    assert (sampled["copied"], sampled["hardlinked"]) == (200, 0)
+    env = venvs.inspect(str(tmp_path / ".venv"), 200, None, full=False, sample=5, deadline=None)
+    assert env.sampled and env.made_by == "uv 0.9.25" and env.verdict == "stale"
+    assert [path for path, _ in venvs.find_environments(str(tmp_path), False)] == [str(tmp_path / ".venv")]

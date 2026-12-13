@@ -327,6 +327,8 @@ def _table(items: list[dict[str, Any]], min_size: int, rows_per_tier: int) -> tu
             notes.append(f"{item['denied']} unreadable")
         if item["partial"]:
             notes.append("partial")
+        if item.get("rule") == "dev.python-venv":
+            notes.append("size may be hard links into the uv cache: venvs.py shows the real share")
         if item.get("manifest") is False:
             notes.append("no manifest")
         rows.append(
