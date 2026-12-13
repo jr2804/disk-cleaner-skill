@@ -255,7 +255,7 @@ WINDOWS_RULES: tuple[Rule, ...] = (
         "win.store-app-cache",
         "Store app caches",
         "rebuild",
-        [_L + r"\Packages\*\LocalCache", _L + r"\Packages\*\AC\INetCache"],
+        [_L + r"\Packages\*\AC\INetCache"],
         "cache folders of Store apps",
         "apps refill them",
     ),
@@ -601,6 +601,15 @@ WINDOWS_RULES: tuple[Rule, ...] = (
         admin=True,
         command="Settings > Apps > Installed apps, or the vendor uninstaller",
         measure=False,
+    ),
+    _r(
+        "win.store-app-data",
+        "Store app data folders",
+        "manual",
+        _L + r"\Packages\*\LocalCache",
+        "cache and data of Store apps; can hold logins and sessions",
+        "review app by app: delete only pure cache folders while the app is closed",
+        command="inspect the app's LocalCache folder; never delete it wholesale",
     ),
     # ---- system: elevated, supported tool only --------------------------------------
     _r(
