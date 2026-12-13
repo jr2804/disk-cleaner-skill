@@ -34,6 +34,39 @@ Evidence before a recommendation: look at the parent directory, the lockfile, th
 date and whether a process is using it. `clean.py` skips a directory that changed within the
 age window and names the programs to close first.
 
+## Where package caches really are
+
+The catalogue follows the tool's own environment variable and falls back to the
+documented default, so a cache that was moved to another drive is still found.
+Run `scan.py --rules` for the ids; the resolved paths are in the plan file.
+
+| cache                 | variable                                                     | Windows default                                   |
+| --------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| uv                    | `UV_CACHE_DIR`                                               | `%LOCALAPPDATA%\uv\cache`                         |
+| pip                   | `PIP_CACHE_DIR`                                              | `%LOCALAPPDATA%\pip\cache`                        |
+| npm, npx              | `npm_config_cache`                                           | `%LOCALAPPDATA%\npm-cache`                        |
+| bun                   | `BUN_INSTALL_CACHE_DIR`, `BUN_INSTALL`                       | `%USERPROFILE%\.bun\install\cache`                |
+| mise                  | `MISE_CACHE_DIR`, `MISE_DATA_DIR` (`mise cache dir`)        | `%LOCALAPPDATA%\mise`                             |
+| Go                    | `GOCACHE`, `GOMODCACHE`, `GOPATH`                            | `%LOCALAPPDATA%\go-build`, `%USERPROFILE%\go`     |
+| NuGet                 | `NUGET_PACKAGES`                                             | `%USERPROFILE%\.nuget\packages`                   |
+| Gradle                | `GRADLE_USER_HOME`                                           | `%USERPROFILE%\.gradle`                           |
+| Cargo, Rust           | `CARGO_HOME`, `RUSTUP_HOME`                                  | `%USERPROFILE%\.cargo`, `.rustup`                 |
+| Hugging Face, Torch   | `HF_HOME`, `TORCH_HOME`, `XDG_CACHE_HOME`                    | `%USERPROFILE%\.cache\huggingface`, `.cache\torch`|
+| Playwright, Cypress   | `PLAYWRIGHT_BROWSERS_PATH`, `CYPRESS_CACHE_FOLDER`           | `%LOCALAPPDATA%\ms-playwright`, `\Cypress\Cache`  |
+| Poetry, Corepack, Deno| `POETRY_CACHE_DIR`, `COREPACK_HOME`, `DENO_DIR`              | `%LOCALAPPDATA%\pypoetry\Cache`, `\node\corepack`, `\deno` |
+
+Installers keep their downloads in temp folders: winget in
+`%LOCALAPPDATA%\Temp\WinGet`, Chocolatey in `%TEMP%\chocolatey`, Scoop in
+`%USERPROFILE%\scoop\cache`. Package managers prune rather than delete: `uv cache
+prune`, `npm cache verify`, `pnpm store prune`, `go clean -modcache` and `go clean
+-cache`, `mise cache prune`, `deno clean`, `scoop cache rm *`. `uv cache clean`
+is the blunt one: it breaks symlinked environments (see
+[venv-link-mode.md](venv-link-mode.md)).
+
+One trap with a familiar name: `LocalCache` of a Store app is not always a
+cache. Teams and the new Outlook keep their whole web profile there, logins
+included. The catalogue leaves those folders to a per-app review.
+
 ## Per ecosystem
 
 - **Node**: `npm cache verify` garbage-collects, `npm cache clean --force` empties everything,

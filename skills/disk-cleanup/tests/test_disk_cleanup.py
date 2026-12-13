@@ -166,3 +166,14 @@ def test_measure_reports_bytes_shared_through_hard_links(tmp_path: Path) -> None
     assert result.hardlinks == 1
     assert result.shared_bytes == 3
     assert result.exclusive_bytes == 2
+
+
+def test_cache_rules_follow_the_tool_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    moved = os.path.join("elsewhere", "uv")
+    monkeypatch.setenv("UV_CACHE_DIR", moved)
+    assert catalogue.env_map()["UVCACHE"] == moved
+    rule = catalogue.rule_by_id("win.uv-cache")
+    assert rule is not None
+    assert catalogue.rule_paths(rule) == [moved]
+    monkeypatch.delenv("UV_CACHE_DIR")
+    assert catalogue.env_map()["UVCACHE"] != moved

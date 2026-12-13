@@ -25,6 +25,11 @@ tag, newest first, and nothing under `Unreleased` that is already released.
   offline checklist; `toolcheck.py` reports installed tools and every install
   option. Nine references cover safety, Windows, de-bloating, developer
   artifacts, relocation, Linux, macOS, tools and credits.
+- Package caches follow the environment variable of their tool (`UV_CACHE_DIR`,
+  `PIP_CACHE_DIR`, `BUN_INSTALL`, `MISE_CACHE_DIR`, ...), so moved caches are
+  found; added winget, Chocolatey, Scoop, mise, Poetry, Deno, Go build, NuGet
+  HTTP, Corepack, Yarn Berry, node-gyp, Electron and pipx caches. Store app
+  `LocalCache` folders moved to the manual tier because they can hold logins.
 
 ### Fixed
 
