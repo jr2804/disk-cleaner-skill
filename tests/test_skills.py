@@ -39,31 +39,6 @@ Use it when you need an example.
 """
 
 
-def write_skill(root: Path, name: str = "example", frontmatter: str | None = None, body: str = VALID_BODY) -> Path:
-    """Create a skill directory with a SKILL.md and return it."""
-    directory = root / "skills" / name
-    directory.mkdir(parents=True, exist_ok=True)
-    header = frontmatter if frontmatter is not None else f"name: {name}\ndescription: Example skill. Use when you need an example."
-    (directory / "SKILL.md").write_text(f"---\n{header}\n---\n\n{body}", encoding="utf-8")
-    return directory
-
-
-def write_nested_skill(root: Path, category: str, name: str) -> Path:
-    """Create a skill inside a category directory and return it."""
-    directory = root / "skills" / category / name
-    directory.mkdir(parents=True, exist_ok=True)
-    (directory / "SKILL.md").write_text(
-        f"---\nname: {name}\ndescription: Nested skill. Use when testing.\n---\n\n{VALID_BODY}",
-        encoding="utf-8",
-    )
-    return directory
-
-
-def messages(skill: Skill) -> str:
-    """Join the rendered messages of all issues for a skill."""
-    return " | ".join(issue.message for issue in validate_skill(skill))
-
-
 def test_repository_root_is_project_root() -> None:
     root = repository_root()
     assert (root / "pyproject.toml").is_file()
@@ -284,6 +259,11 @@ def test_validate_skill_warns_about_scripts_without_main_guard(tmp_path: Path) -
     assert "no 'if __name__' entry point" in messages(load_skill(directory))
 
 
+def messages(skill: Skill) -> str:
+    """Join the rendered messages of all issues for a skill."""
+    return " | ".join(issue.message for issue in validate_skill(skill))
+
+
 def test_validate_skill_accepts_portable_scripts(tmp_path: Path) -> None:
     directory = write_skill(tmp_path)
     (directory / "scripts").mkdir()
@@ -424,3 +404,23 @@ def test_validate_repository_rejects_duplicate_names_across_categories(tmp_path:
     write_nested_skill(tmp_path, "writing", "essay")
     issues = validate_repository(tmp_path)
     assert any("duplicate skill name 'essay'" in issue.message for issue in issues)
+
+
+def write_skill(root: Path, name: str = "example", frontmatter: str | None = None, body: str = VALID_BODY) -> Path:
+    """Create a skill directory with a SKILL.md and return it."""
+    directory = root / "skills" / name
+    directory.mkdir(parents=True, exist_ok=True)
+    header = frontmatter if frontmatter is not None else f"name: {name}\ndescription: Example skill. Use when you need an example."
+    (directory / "SKILL.md").write_text(f"---\n{header}\n---\n\n{body}", encoding="utf-8")
+    return directory
+
+
+def write_nested_skill(root: Path, category: str, name: str) -> Path:
+    """Create a skill inside a category directory and return it."""
+    directory = root / "skills" / category / name
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Nested skill. Use when testing.\n---\n\n{VALID_BODY}",
+        encoding="utf-8",
+    )
+    return directory

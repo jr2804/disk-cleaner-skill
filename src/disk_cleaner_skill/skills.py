@@ -49,10 +49,6 @@ ERROR = "error"
 WARNING = "warning"
 
 
-class SkillError(ValueError):
-    """Raised when a ``SKILL.md`` file is missing or malformed."""
-
-
 @dataclass(frozen=True)
 class Issue:
     """One validation finding for one file."""
@@ -102,26 +98,72 @@ class Skill:
         return description if isinstance(description, str) else ""
 
 
-def repository_root(start: Path | None = None) -> Path:
-    """Return the repository root.
+class SkillError(ValueError):
+    """Raised when a ``SKILL.md`` file is missing or malformed."""
 
-    An explicit ``start`` is taken as the root. Without one, walks up from
-    this module until a ``pyproject.toml`` is found, so the package works from
-    ``src/`` layouts, flat layouts and installed wheels alike.
+
+def discover_skills(root: Path | None = None) -> list[Skill]:
+    """Load every visible skill directory under ``skills/``, shallowest first.
+
+    Raises:
+        SkillError: when a skill directory is malformed.
     """
-    if start is not None:
-        return start.resolve()
-    current = Path(__file__).resolve()
-    for candidate in (current, *current.parents):
-        if (candidate / "pyproject.toml").is_file():
-            return candidate
-    fallback = Path(__file__).resolve().parent
-    return fallback.parent if fallback.parent.name == "src" else fallback
+    visible, _, _ = scan_skill_directories(root)
+    return [load_skill(directory) for directory in visible]
 
 
-def skills_dir(root: Path | None = None) -> Path:
-    """Return the directory that holds all skills."""
-    return (root or repository_root()) / "skills"
+def validate_repository(root: Path | None = None) -> list[Issue]:
+    """Validate every skill in the repository and return all findings.
+
+    A repository without skills is itself an error: the template exists to
+    publish skills, so a missing or empty ``skills/`` directory is a mistake.
+    """
+    project_root = root or repository_root()
+    directory = skills_dir(project_root)
+    if not directory.is_dir():
+        return [Issue(ERROR, "no skills found (add skills/<name>/SKILL.md)", project_root)]
+
+    visible, hidden, empty = scan_skill_directories(project_root)
+    issues: list[Issue] = []
+    for path, reason in hidden:
+        if reason == "shadowed":
+            message = "nested inside another skill directory; move it out or drop the parent's SKILL.md"
+        else:
+            message = f"deeper than {MAX_SKILL_DEPTH} levels under skills/; keep skills within {MAX_SKILL_DEPTH} levels"
+        issues.append(Issue(ERROR, message, path / SKILL_FILENAME))
+    for path in empty:
+        issues.append(Issue(WARNING, "directory holds no SKILL.md and no nested skills", path))
+
+    seen: dict[str, Path] = {}
+    for child in visible:
+        try:
+            skill = load_skill(child)
+        except SkillError as error:
+            issues.append(Issue(ERROR, str(error), child / SKILL_FILENAME))
+            continue
+        issues.extend(validate_skill(skill))
+        name = skill.name or child.name
+        if name in seen:
+            issues.append(Issue(ERROR, f"duplicate skill name {name!r}; skill names must be unique across the repository", skill.path))
+        else:
+            seen[name] = child
+    if not visible:
+        issues.append(Issue(ERROR, "no skills found (add skills/<name>/SKILL.md)", directory))
+    return issues
+
+
+def load_skill(directory: Path) -> Skill:
+    """Load one skill directory.
+
+    Raises:
+        SkillError: when ``SKILL.md`` is missing or malformed.
+    """
+    path = directory / SKILL_FILENAME
+    if not path.is_file():
+        msg = f"missing {SKILL_FILENAME} in {directory}"
+        raise SkillError(msg)
+    frontmatter, body = split_frontmatter(path.read_text(encoding="utf-8"), path)
+    return Skill(directory=directory, frontmatter=frontmatter, body=body)
 
 
 def split_frontmatter(text: str, source: Path | str) -> tuple[dict[str, Any], str]:
@@ -159,18 +201,40 @@ def split_frontmatter(text: str, source: Path | str) -> tuple[dict[str, Any], st
     return frontmatter, body
 
 
-def load_skill(directory: Path) -> Skill:
-    """Load one skill directory.
+def scan_skill_directories(root: Path | None = None) -> tuple[list[Path], list[tuple[Path, str]], list[Path]]:
+    """Return the skill directories under ``skills/``, split three ways."""
+    return scan_skill_tree(skills_dir(root))
 
-    Raises:
-        SkillError: when ``SKILL.md`` is missing or malformed.
+
+def skills_dir(root: Path | None = None) -> Path:
+    """Return the directory that holds all skills."""
+    return (root or repository_root()) / "skills"
+
+
+def scan_skill_tree(directory: Path) -> tuple[list[Path], list[tuple[Path, str]], list[Path]]:
+    """Scan one directory the way skillsets-mcp scans a source.
+
+    A directory that itself contains ``SKILL.md`` is one skill; otherwise it is
+    a container scanned ``MAX_SKILL_DEPTH`` levels deep.
+
+    Returns:
+        The visible skill directories (shallowest first, then by path), the
+        ``SKILL.md`` directories a consumer would never see — each with the
+        reason ``"shadowed"`` or ``"too-deep"`` — and the directories that hold
+        no skill at all.
     """
-    path = directory / SKILL_FILENAME
-    if not path.is_file():
-        msg = f"missing {SKILL_FILENAME} in {directory}"
-        raise SkillError(msg)
-    frontmatter, body = split_frontmatter(path.read_text(encoding="utf-8"), path)
-    return Skill(directory=directory, frontmatter=frontmatter, body=body)
+    visible: list[Path] = []
+    hidden: list[tuple[Path, str]] = []
+    empty: list[Path] = []
+    if not directory.is_dir():
+        return visible, hidden, empty
+    if (directory / SKILL_FILENAME).is_file():
+        visible.append(directory)
+        _scan(directory, depth=2, shadowed=True, visible=visible, hidden=hidden, empty=empty)
+    else:
+        _scan(directory, depth=1, shadowed=False, visible=visible, hidden=hidden, empty=empty)
+    visible.sort(key=lambda path: (len(path.relative_to(directory).parts), path.as_posix()))
+    return visible, hidden, empty
 
 
 def _scan(
@@ -211,60 +275,16 @@ def _scan(
     return found
 
 
-def scan_skill_tree(directory: Path) -> tuple[list[Path], list[tuple[Path, str]], list[Path]]:
-    """Scan one directory the way skillsets-mcp scans a source.
-
-    A directory that itself contains ``SKILL.md`` is one skill; otherwise it is
-    a container scanned ``MAX_SKILL_DEPTH`` levels deep.
-
-    Returns:
-        The visible skill directories (shallowest first, then by path), the
-        ``SKILL.md`` directories a consumer would never see — each with the
-        reason ``"shadowed"`` or ``"too-deep"`` — and the directories that hold
-        no skill at all.
-    """
-    visible: list[Path] = []
-    hidden: list[tuple[Path, str]] = []
-    empty: list[Path] = []
-    if not directory.is_dir():
-        return visible, hidden, empty
-    if (directory / SKILL_FILENAME).is_file():
-        visible.append(directory)
-        _scan(directory, depth=2, shadowed=True, visible=visible, hidden=hidden, empty=empty)
-    else:
-        _scan(directory, depth=1, shadowed=False, visible=visible, hidden=hidden, empty=empty)
-    visible.sort(key=lambda path: (len(path.relative_to(directory).parts), path.as_posix()))
-    return visible, hidden, empty
-
-
-def scan_skill_directories(root: Path | None = None) -> tuple[list[Path], list[tuple[Path, str]], list[Path]]:
-    """Return the skill directories under ``skills/``, split three ways."""
-    return scan_skill_tree(skills_dir(root))
-
-
-def discover_skills(root: Path | None = None) -> list[Skill]:
-    """Load every visible skill directory under ``skills/``, shallowest first.
-
-    Raises:
-        SkillError: when a skill directory is malformed.
-    """
-    visible, _, _ = scan_skill_directories(root)
-    return [load_skill(directory) for directory in visible]
-
-
-def local_link_targets(body: str) -> list[str]:
-    """Return the local link targets referenced by a Markdown body."""
-    targets: list[str] = []
-    for match in LINK_PATTERN.finditer(body):
-        target = match.group("target").strip("<>")
-        if target and not target.startswith(SKIP_LINK_PREFIXES):
-            targets.append(target)
-    return targets
-
-
-def slugify_heading(title: str) -> str:
-    """Return the GitHub-style anchor for a Markdown heading."""
-    return re.sub(r"[^a-z0-9]+", "-", title.strip().lower()).strip("-")
+def validate_skill(skill: Skill) -> list[Issue]:
+    """Validate one loaded skill and return every finding."""
+    issues: list[Issue] = []
+    _check_name(skill, issues)
+    _check_description(skill, issues)
+    _check_frontmatter_keys(skill, issues)
+    _check_body(skill, issues)
+    _check_links(skill, issues)
+    _check_scripts(skill, issues)
+    return issues
 
 
 def _check_name(skill: Skill, issues: list[Issue]) -> None:
@@ -338,6 +358,21 @@ def _check_links(skill: Skill, issues: list[Issue]) -> None:
             issues.append(Issue(ERROR, f"linked file not found: {target}", skill.path))
 
 
+def local_link_targets(body: str) -> list[str]:
+    """Return the local link targets referenced by a Markdown body."""
+    targets: list[str] = []
+    for match in LINK_PATTERN.finditer(body):
+        target = match.group("target").strip("<>")
+        if target and not target.startswith(SKIP_LINK_PREFIXES):
+            targets.append(target)
+    return targets
+
+
+def slugify_heading(title: str) -> str:
+    """Return the GitHub-style anchor for a Markdown heading."""
+    return re.sub(r"[^a-z0-9]+", "-", title.strip().lower()).strip("-")
+
+
 def _check_scripts(skill: Skill, issues: list[Issue]) -> None:
     scripts = skill.directory / "scripts"
     if not scripts.is_dir():
@@ -357,59 +392,24 @@ def _check_scripts(skill: Skill, issues: list[Issue]) -> None:
             issues.append(Issue(WARNING, "script has no 'if __name__' entry point", script))
 
 
-def validate_skill(skill: Skill) -> list[Issue]:
-    """Validate one loaded skill and return every finding."""
-    issues: list[Issue] = []
-    _check_name(skill, issues)
-    _check_description(skill, issues)
-    _check_frontmatter_keys(skill, issues)
-    _check_body(skill, issues)
-    _check_links(skill, issues)
-    _check_scripts(skill, issues)
-    return issues
-
-
-def validate_repository(root: Path | None = None) -> list[Issue]:
-    """Validate every skill in the repository and return all findings.
-
-    A repository without skills is itself an error: the template exists to
-    publish skills, so a missing or empty ``skills/`` directory is a mistake.
-    """
-    project_root = root or repository_root()
-    directory = skills_dir(project_root)
-    if not directory.is_dir():
-        return [Issue(ERROR, "no skills found (add skills/<name>/SKILL.md)", project_root)]
-
-    visible, hidden, empty = scan_skill_directories(project_root)
-    issues: list[Issue] = []
-    for path, reason in hidden:
-        if reason == "shadowed":
-            message = "nested inside another skill directory; move it out or drop the parent's SKILL.md"
-        else:
-            message = f"deeper than {MAX_SKILL_DEPTH} levels under skills/; keep skills within {MAX_SKILL_DEPTH} levels"
-        issues.append(Issue(ERROR, message, path / SKILL_FILENAME))
-    for path in empty:
-        issues.append(Issue(WARNING, "directory holds no SKILL.md and no nested skills", path))
-
-    seen: dict[str, Path] = {}
-    for child in visible:
-        try:
-            skill = load_skill(child)
-        except SkillError as error:
-            issues.append(Issue(ERROR, str(error), child / SKILL_FILENAME))
-            continue
-        issues.extend(validate_skill(skill))
-        name = skill.name or child.name
-        if name in seen:
-            issues.append(Issue(ERROR, f"duplicate skill name {name!r}; skill names must be unique across the repository", skill.path))
-        else:
-            seen[name] = child
-    if not visible:
-        issues.append(Issue(ERROR, "no skills found (add skills/<name>/SKILL.md)", directory))
-    return issues
-
-
 def format_issues(issues: list[Issue], root: Path | None = None) -> str:
     """Format issues for stdout, one per line (empty string when none)."""
     base = root or repository_root()
     return "\n".join(issue.render(base) for issue in issues)
+
+
+def repository_root(start: Path | None = None) -> Path:
+    """Return the repository root.
+
+    An explicit ``start`` is taken as the root. Without one, walks up from
+    this module until a ``pyproject.toml`` is found, so the package works from
+    ``src/`` layouts, flat layouts and installed wheels alike.
+    """
+    if start is not None:
+        return start.resolve()
+    current = Path(__file__).resolve()
+    for candidate in (current, *current.parents):
+        if (candidate / "pyproject.toml").is_file():
+            return candidate
+    fallback = Path(__file__).resolve().parent
+    return fallback.parent if fallback.parent.name == "src" else fallback

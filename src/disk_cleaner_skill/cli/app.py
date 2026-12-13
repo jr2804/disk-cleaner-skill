@@ -9,17 +9,17 @@ from cyclopts import App
 from disk_cleaner_skill.cli import commands
 
 
+def _version_banner() -> str:
+    """Return ``disk-cleaner-skill <version>`` for ``--version``."""
+    return f"disk-cleaner-skill {_get_version()}"
+
+
 def _get_version() -> str:
     """Return the installed package version (fallback for source checkouts)."""
     try:
         return version("disk-cleaner-skill")
     except PackageNotFoundError:
         return "0.0.0"
-
-
-def _version_banner() -> str:
-    """Return ``disk-cleaner-skill <version>`` for ``--version``."""
-    return f"disk-cleaner-skill {_get_version()}"
 
 
 app = App(

@@ -36,14 +36,50 @@ URL_PATTERN = re.compile(r"^(?:https?|git|ssh|file)://|^git@")
 GIT_SHORTHAND_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
+def validate_skillsets(root: Path | None = None) -> list[Issue]:
+    """Validate ``skillsets.toml`` and return every finding."""
+    project_root = root or repository_root()
+    path = skillsets_path(project_root)
+    if not path.is_file():
+        return [Issue(ERROR, f"no {SKILLSETS_FILENAME} at the repository root", project_root)]
+    issues: list[Issue] = _check_advertisement(project_root)
+
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as error:
+        return [Issue(ERROR, f"invalid TOML: {error}", path)]
+
+    unknown_top = sorted(set(document) - {"skillsets"})
+    if unknown_top:
+        issues.append(Issue(ERROR, f"unknown top-level key(s): {', '.join(unknown_top)} — expected: skillsets", path))
+
+    table = document.get("skillsets", {})
+    if not isinstance(table, dict):
+        issues.append(Issue(ERROR, "'skillsets' must be a table", path))
+        return issues
+    if not table:
+        issues.append(Issue(ERROR, "no [skillsets.<name>] table declared", path))
+        return issues
+
+    declared = {str(name) for name in table}
+    edges: dict[str, list[str]] = {}
+    for name, entry in sorted(table.items()):
+        issues.extend(_check_skillset(str(name), entry, declared, path, project_root))
+        if isinstance(entry, dict) and isinstance(entry.get("include"), list):
+            edges[str(name)] = [child for child in entry["include"] if isinstance(child, str)]
+
+    for name in sorted(table):
+        issues.extend(_check_duplicates(str(name), table, edges, path, project_root))
+
+    cycle = _find_cycle(edges)
+    if cycle is not None:
+        issues.append(Issue(ERROR, f"skillsets form a cycle: {' -> '.join(cycle)}", path))
+    return issues
+
+
 def skillsets_path(root: Path | None = None) -> Path:
     """Return the path of this repository's skillset declaration."""
     return (root or repository_root()) / SKILLSETS_FILENAME
-
-
-def is_remote_source(locator: str) -> bool:
-    """Return whether a source names a git repository rather than a local path."""
-    return bool(URL_PATTERN.match(locator)) or bool(GIT_SHORTHAND_PATTERN.match(locator))
 
 
 def _find_cycle(edges: dict[str, list[str]]) -> list[str] | None:
@@ -71,62 +107,6 @@ def _find_cycle(edges: dict[str, list[str]]) -> list[str] | None:
             if found is not None:
                 return found
     return None
-
-
-def _parse_source(name: str, source: Any, path: Path) -> tuple[str | None, Any, bool, list[Issue]]:
-    """Return the locator, ref and optional flag of one source, plus parse findings."""
-    issues: list[Issue] = []
-    if isinstance(source, str):
-        return source, None, False, issues
-    if not isinstance(source, dict):
-        issues.append(Issue(ERROR, f"skillset {name!r}: a source must be a string or a table", path))
-        return None, None, False, issues
-
-    unknown = sorted(set(source) - SOURCE_KEYS)
-    if unknown:
-        issues.append(Issue(ERROR, f"skillset {name!r}: unknown source key(s): {', '.join(unknown)}", path))
-    locator = source.get("path")
-    if not isinstance(locator, str) or not locator.strip():
-        issues.append(Issue(ERROR, f"skillset {name!r}: a source table needs a non-empty 'path'", path))
-        locator = None
-    ref = source.get("ref")
-    if ref is not None and not isinstance(ref, str):
-        issues.append(Issue(ERROR, f"skillset {name!r}: 'ref' must be a string", path))
-        ref = None
-    optional = source.get("optional", False)
-    if not isinstance(optional, bool):
-        issues.append(Issue(ERROR, f"skillset {name!r}: 'optional' must be true or false", path))
-        optional = False
-    return locator, ref, optional, issues
-
-
-def _check_source(name: str, source: Any, path: Path, root: Path) -> list[Issue]:
-    """Validate one entry of a skillset's sources list."""
-    locator, ref, optional, issues = _parse_source(name, source, path)
-    if issues or locator is None:
-        return issues
-    if is_remote_source(locator):
-        return issues
-    if ref is not None:
-        issues.append(Issue(ERROR, f"skillset {name!r}: {locator!r} is a local path and cannot pin a ref", path))
-        return issues
-
-    resolved = Path(locator).expanduser()
-    if not resolved.is_absolute():
-        resolved = path.parent / resolved
-    resolved = resolved.resolve()
-    if not resolved.is_relative_to(root.resolve()):
-        issues.append(Issue(ERROR, f"skillset {name!r}: source {locator!r} is outside the repository", path))
-        return issues
-    if not resolved.exists():
-        if not optional:
-            issues.append(Issue(ERROR, f"skillset {name!r}: source {locator!r} does not exist", path))
-        return issues
-    if resolved.is_dir():
-        visible, _, _ = scan_skill_tree(resolved)
-        if not visible:
-            issues.append(Issue(WARNING, f"skillset {name!r}: source {locator!r} holds no SKILL.md", path))
-    return issues
 
 
 def _check_advertisement(root: Path) -> list[Issue]:
@@ -159,6 +139,38 @@ def _check_advertisement(root: Path) -> list[Issue]:
         elif not candidate.is_file():
             issues.append(Issue(ERROR, f"[tool.skillsets] names a missing file: {entry}", pyproject))
     return issues
+
+
+def _check_duplicates(
+    name: str,
+    table: dict[str, Any],
+    edges: dict[str, list[str]],
+    path: Path,
+    root: Path,
+) -> list[Issue]:
+    """Report a skill that a skillset's closure would serve twice.
+
+    skillsets-mcp refuses duplicate skill names across a closure, so an
+    `all` skillset composed with one of its own category skillsets fails at
+    resolve time; this catches it offline.
+    """
+    owners: dict[str, set[str]] = {}
+    for member in sorted(_closure(name, edges)):
+        entry = table.get(member)
+        for directory in _local_source_paths(entry, path, root):
+            source = directory.relative_to(root.resolve()).as_posix()
+            visible, _, _ = scan_skill_tree(directory)
+            for skill_directory in visible:
+                owners.setdefault(skill_directory.name, set()).add(source)
+    return [
+        Issue(
+            ERROR,
+            f"skillset {name!r} would serve skill {skill!r} twice ({', '.join(sorted(sources))})",
+            path,
+        )
+        for skill, sources in sorted(owners.items())
+        if len(sources) > 1
+    ]
 
 
 def _closure(name: str, edges: dict[str, list[str]]) -> set[str]:
@@ -195,38 +207,6 @@ def _local_source_paths(entry: Any, path: Path, root: Path) -> list[Path]:
         if resolved.is_dir() and resolved.is_relative_to(root.resolve()):
             directories.append(resolved)
     return directories
-
-
-def _check_duplicates(
-    name: str,
-    table: dict[str, Any],
-    edges: dict[str, list[str]],
-    path: Path,
-    root: Path,
-) -> list[Issue]:
-    """Report a skill that a skillset's closure would serve twice.
-
-    skillsets-mcp refuses duplicate skill names across a closure, so an
-    `all` skillset composed with one of its own category skillsets fails at
-    resolve time; this catches it offline.
-    """
-    owners: dict[str, set[str]] = {}
-    for member in sorted(_closure(name, edges)):
-        entry = table.get(member)
-        for directory in _local_source_paths(entry, path, root):
-            source = directory.relative_to(root.resolve()).as_posix()
-            visible, _, _ = scan_skill_tree(directory)
-            for skill_directory in visible:
-                owners.setdefault(skill_directory.name, set()).add(source)
-    return [
-        Issue(
-            ERROR,
-            f"skillset {name!r} would serve skill {skill!r} twice ({', '.join(sorted(sources))})",
-            path,
-        )
-        for skill, sources in sorted(owners.items())
-        if len(sources) > 1
-    ]
 
 
 def _check_skillset(name: str, entry: Any, declared: set[str], path: Path, root: Path) -> list[Issue]:
@@ -273,42 +253,62 @@ def _check_skillset(name: str, entry: Any, declared: set[str], path: Path, root:
     return issues
 
 
-def validate_skillsets(root: Path | None = None) -> list[Issue]:
-    """Validate ``skillsets.toml`` and return every finding."""
-    project_root = root or repository_root()
-    path = skillsets_path(project_root)
-    if not path.is_file():
-        return [Issue(ERROR, f"no {SKILLSETS_FILENAME} at the repository root", project_root)]
-    issues: list[Issue] = _check_advertisement(project_root)
-
-    try:
-        document = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as error:
-        return [Issue(ERROR, f"invalid TOML: {error}", path)]
-
-    unknown_top = sorted(set(document) - {"skillsets"})
-    if unknown_top:
-        issues.append(Issue(ERROR, f"unknown top-level key(s): {', '.join(unknown_top)} — expected: skillsets", path))
-
-    table = document.get("skillsets", {})
-    if not isinstance(table, dict):
-        issues.append(Issue(ERROR, "'skillsets' must be a table", path))
+def _check_source(name: str, source: Any, path: Path, root: Path) -> list[Issue]:
+    """Validate one entry of a skillset's sources list."""
+    locator, ref, optional, issues = _parse_source(name, source, path)
+    if issues or locator is None:
         return issues
-    if not table:
-        issues.append(Issue(ERROR, "no [skillsets.<name>] table declared", path))
+    if is_remote_source(locator):
+        return issues
+    if ref is not None:
+        issues.append(Issue(ERROR, f"skillset {name!r}: {locator!r} is a local path and cannot pin a ref", path))
         return issues
 
-    declared = {str(name) for name in table}
-    edges: dict[str, list[str]] = {}
-    for name, entry in sorted(table.items()):
-        issues.extend(_check_skillset(str(name), entry, declared, path, project_root))
-        if isinstance(entry, dict) and isinstance(entry.get("include"), list):
-            edges[str(name)] = [child for child in entry["include"] if isinstance(child, str)]
-
-    for name in sorted(table):
-        issues.extend(_check_duplicates(str(name), table, edges, path, project_root))
-
-    cycle = _find_cycle(edges)
-    if cycle is not None:
-        issues.append(Issue(ERROR, f"skillsets form a cycle: {' -> '.join(cycle)}", path))
+    resolved = Path(locator).expanduser()
+    if not resolved.is_absolute():
+        resolved = path.parent / resolved
+    resolved = resolved.resolve()
+    if not resolved.is_relative_to(root.resolve()):
+        issues.append(Issue(ERROR, f"skillset {name!r}: source {locator!r} is outside the repository", path))
+        return issues
+    if not resolved.exists():
+        if not optional:
+            issues.append(Issue(ERROR, f"skillset {name!r}: source {locator!r} does not exist", path))
+        return issues
+    if resolved.is_dir():
+        visible, _, _ = scan_skill_tree(resolved)
+        if not visible:
+            issues.append(Issue(WARNING, f"skillset {name!r}: source {locator!r} holds no SKILL.md", path))
     return issues
+
+
+def is_remote_source(locator: str) -> bool:
+    """Return whether a source names a git repository rather than a local path."""
+    return bool(URL_PATTERN.match(locator)) or bool(GIT_SHORTHAND_PATTERN.match(locator))
+
+
+def _parse_source(name: str, source: Any, path: Path) -> tuple[str | None, Any, bool, list[Issue]]:
+    """Return the locator, ref and optional flag of one source, plus parse findings."""
+    issues: list[Issue] = []
+    if isinstance(source, str):
+        return source, None, False, issues
+    if not isinstance(source, dict):
+        issues.append(Issue(ERROR, f"skillset {name!r}: a source must be a string or a table", path))
+        return None, None, False, issues
+
+    unknown = sorted(set(source) - SOURCE_KEYS)
+    if unknown:
+        issues.append(Issue(ERROR, f"skillset {name!r}: unknown source key(s): {', '.join(unknown)}", path))
+    locator = source.get("path")
+    if not isinstance(locator, str) or not locator.strip():
+        issues.append(Issue(ERROR, f"skillset {name!r}: a source table needs a non-empty 'path'", path))
+        locator = None
+    ref = source.get("ref")
+    if ref is not None and not isinstance(ref, str):
+        issues.append(Issue(ERROR, f"skillset {name!r}: 'ref' must be a string", path))
+        ref = None
+    optional = source.get("optional", False)
+    if not isinstance(optional, bool):
+        issues.append(Issue(ERROR, f"skillset {name!r}: 'optional' must be true or false", path))
+        optional = False
+    return locator, ref, optional, issues

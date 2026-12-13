@@ -11,26 +11,6 @@ from disk_cleaner_skill.cli import app as app_module
 from disk_cleaner_skill.cli.app import app
 
 
-def run(*tokens: str) -> None:
-    """Run the app like the console script does, ignoring its exit code."""
-    try:
-        app(list(tokens))
-    except SystemExit as error:  # cyclopts exits after handling a command
-        if error.code not in (0, None):
-            raise
-
-
-def write_skill(root: Path, name: str = "example") -> Path:
-    """Create a minimal skill directory and return it."""
-    directory = root / "skills" / name
-    directory.mkdir(parents=True, exist_ok=True)
-    (directory / "SKILL.md").write_text(
-        f"---\nname: {name}\ndescription: Example skill. Use when testing the CLI.\n---\n\n# Example\n\n## Steps\n\n1. Go.\n",
-        encoding="utf-8",
-    )
-    return directory
-
-
 def test_get_version_falls_back_when_metadata_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     def explode(_name: str) -> str:
         raise app_module.PackageNotFoundError("disk-cleaner-skill")
@@ -103,11 +83,31 @@ def test_bundle_skills_writes_archives(tmp_path: Path, capsys: pytest.CaptureFix
         assert archive.namelist() == ["example/SKILL.md"]
 
 
+def write_skill(root: Path, name: str = "example") -> Path:
+    """Create a minimal skill directory and return it."""
+    directory = root / "skills" / name
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Example skill. Use when testing the CLI.\n---\n\n# Example\n\n## Steps\n\n1. Go.\n",
+        encoding="utf-8",
+    )
+    return directory
+
+
 def test_bundle_skills_fails_without_skills(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exit_info:
         run("bundle-skills", "--root", str(tmp_path), "--destination", str(tmp_path / "dist"))
     assert exit_info.value.code == 1
     assert "nothing to bundle" in capsys.readouterr().out
+
+
+def run(*tokens: str) -> None:
+    """Run the app like the console script does, ignoring its exit code."""
+    try:
+        app(list(tokens))
+    except SystemExit as error:  # cyclopts exits after handling a command
+        if error.code not in (0, None):
+            raise
 
 
 def test_main_runs_the_app(monkeypatch: pytest.MonkeyPatch) -> None:

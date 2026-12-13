@@ -1,6 +1,6 @@
 # Disk Cleaner Skill
 
-A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows 
+A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows
 
 ## Skills
 

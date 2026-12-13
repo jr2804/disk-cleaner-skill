@@ -11,18 +11,6 @@ from disk_cleaner_skill.bundling import archive_stem, bundle_all, bundle_skill, 
 from disk_cleaner_skill.skills import load_skill
 
 
-def write_skill(root: Path, name: str = "example") -> Path:
-    """Create a minimal skill directory and return it."""
-    directory = root / "skills" / name
-    (directory / "scripts").mkdir(parents=True, exist_ok=True)
-    (directory / "SKILL.md").write_text(
-        f"---\nname: {name}\ndescription: Example skill. Use when bundling.\n---\n\n# Example\n",
-        encoding="utf-8",
-    )
-    (directory / "scripts" / "run.py").write_text("print('hi')\n", encoding="utf-8")
-    return directory
-
-
 def test_iter_skill_files_skips_noise(tmp_path: Path) -> None:
     directory = write_skill(tmp_path)
     (directory / "__pycache__").mkdir()
@@ -84,17 +72,6 @@ def test_bundle_all_creates_destination_on_demand(tmp_path: Path) -> None:
     assert destination.is_dir()
 
 
-def write_nested_skill(root: Path, category: str, name: str) -> Path:
-    """Create a skill inside a category directory and return it."""
-    directory = root / "skills" / category / name
-    directory.mkdir(parents=True, exist_ok=True)
-    (directory / "SKILL.md").write_text(
-        f"---\nname: {name}\ndescription: Nested skill. Use when bundling.\n---\n\n# Nested\n",
-        encoding="utf-8",
-    )
-    return directory
-
-
 def test_archive_stem_uses_the_path_under_skills(tmp_path: Path) -> None:
     skill = load_skill(write_nested_skill(tmp_path, "writing", "essay"))
     assert archive_stem(skill, tmp_path) == "writing-essay"
@@ -128,6 +105,29 @@ def test_bundle_all_refuses_colliding_archive_names(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="writing-essay"):
         bundle_all(tmp_path / "dist", tmp_path, version="0.1.0")
+
+
+def write_skill(root: Path, name: str = "example") -> Path:
+    """Create a minimal skill directory and return it."""
+    directory = root / "skills" / name
+    (directory / "scripts").mkdir(parents=True, exist_ok=True)
+    (directory / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Example skill. Use when bundling.\n---\n\n# Example\n",
+        encoding="utf-8",
+    )
+    (directory / "scripts" / "run.py").write_text("print('hi')\n", encoding="utf-8")
+    return directory
+
+
+def write_nested_skill(root: Path, category: str, name: str) -> Path:
+    """Create a skill inside a category directory and return it."""
+    directory = root / "skills" / category / name
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Nested skill. Use when bundling.\n---\n\n# Nested\n",
+        encoding="utf-8",
+    )
+    return directory
 
 
 def test_bundle_all_without_a_root_uses_the_repository_root(tmp_path: Path) -> None:

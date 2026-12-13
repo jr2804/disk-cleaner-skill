@@ -15,30 +15,6 @@ from disk_cleaner_skill.skillsets import (
 )
 
 
-def write_skillsets(root: Path, text: str) -> Path:
-    """Write a skillsets.toml and return its path."""
-    path = root / SKILLSETS_FILENAME
-    path.write_text(text, encoding="utf-8")
-    return path
-
-
-def write_skill(root: Path, *parts: str) -> Path:
-    """Create a skill directory below skills/ and return it."""
-    directory = root.joinpath("skills", *parts)
-    directory.mkdir(parents=True, exist_ok=True)
-    name = parts[-1]
-    (directory / "SKILL.md").write_text(
-        f"---\nname: {name}\ndescription: Example. Use when testing.\n---\n\n## H\n\nbody\n",
-        encoding="utf-8",
-    )
-    return directory
-
-
-def messages(root: Path) -> str:
-    """Join every finding for a repository."""
-    return " | ".join(issue.message for issue in validate_skillsets(root))
-
-
 def test_repository_skillsets_validate_cleanly() -> None:
     issues = validate_skillsets()
     errors = [issue for issue in issues if issue.level == ERROR]
@@ -283,13 +259,6 @@ def test_closure_ignores_remote_and_missing_sources(tmp_path: Path) -> None:
     assert "a source must be a string or a table" in text
 
 
-def write_pyproject(root: Path, text: str) -> Path:
-    """Write a pyproject.toml and return its path."""
-    path = root / "pyproject.toml"
-    path.write_text(text, encoding="utf-8")
-    return path
-
-
 def test_advertisement_is_accepted(tmp_path: Path) -> None:
     write_skill(tmp_path, "example")
     write_skillsets(tmp_path, '[skillsets.all]\nsources = ["./skills"]\n')
@@ -317,6 +286,18 @@ def test_advertisement_without_configs_is_ignored(tmp_path: Path) -> None:
     assert validate_skillsets(tmp_path) == []
 
 
+def write_skill(root: Path, *parts: str) -> Path:
+    """Create a skill directory below skills/ and return it."""
+    directory = root.joinpath("skills", *parts)
+    directory.mkdir(parents=True, exist_ok=True)
+    name = parts[-1]
+    (directory / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Example. Use when testing.\n---\n\n## H\n\nbody\n",
+        encoding="utf-8",
+    )
+    return directory
+
+
 def test_advertisement_with_invalid_pyproject_is_an_error(tmp_path: Path) -> None:
     write_skillsets(tmp_path, '[skillsets.all]\nsources = ["./skills"]\n')
     write_pyproject(tmp_path, "[tool\n")
@@ -339,3 +320,22 @@ def test_advertisement_may_not_leave_the_repository(tmp_path: Path) -> None:
     write_skillsets(tmp_path, '[skillsets.all]\nsources = ["./skills"]\n')
     write_pyproject(tmp_path, '[tool.skillsets]\nconfigs = ["../elsewhere.toml"]\n')
     assert "names ../elsewhere.toml outside the repository" in messages(tmp_path)
+
+
+def write_skillsets(root: Path, text: str) -> Path:
+    """Write a skillsets.toml and return its path."""
+    path = root / SKILLSETS_FILENAME
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def messages(root: Path) -> str:
+    """Join every finding for a repository."""
+    return " | ".join(issue.message for issue in validate_skillsets(root))
+
+
+def write_pyproject(root: Path, text: str) -> Path:
+    """Write a pyproject.toml and return its path."""
+    path = root / "pyproject.toml"
+    path.write_text(text, encoding="utf-8")
+    return path

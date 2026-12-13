@@ -5,7 +5,7 @@ project structure or tooling changes significantly.
 
 ## Project
 
-A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows  Full docs at `README.md`.
+A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows Full docs at `README.md`.
 
 ## Quick start
 

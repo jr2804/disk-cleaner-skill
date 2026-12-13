@@ -1,6 +1,6 @@
 # Disk Cleaner Skill
 
-> A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows 
+> A generic agent skill to keep disk clean of garbage, temp file, obsolete cache data, etc. on Windows
 
 <p align="center">
   <a href="#"><img alt="Python 3.13+" src="https://img.shields.io/badge/python-3.13%2B-3776ab?logo=python"></a>
