@@ -18,5 +18,5 @@ depends = [
 ]
 
 [tasks.clean]
-description = "Clean build artifacts"
-run = ["rm -rf build dist *.egg-info .pytest_cache .coverage htmlcov docs/_build"]
+description = "Remove build artifacts, coverage output and caches"
+run = "uv run python scripts/clean_artifacts.py"
