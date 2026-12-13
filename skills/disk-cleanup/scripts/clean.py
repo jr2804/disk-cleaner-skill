@@ -196,7 +196,7 @@ def delete_tree(
             with os.scandir(path) as entries:
                 for entry in entries:
                     try:
-                        entry_st = entry.stat(follow_symlinks=False)
+                        entry_st = sizes.entry_stat(entry)
                     except OSError:
                         result.denied += 1
                         continue

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import re
 import runpy
 import subprocess
@@ -154,3 +155,14 @@ def test_scan_prints_the_rule_catalogue() -> None:
     assert done.returncode == 0
     assert "rules for" in done.stdout
     assert any(key in done.stdout for key in ("win.user-temp", "lin.user-tmp", "mac.user-caches"))
+
+
+def test_measure_reports_bytes_shared_through_hard_links(tmp_path: Path) -> None:
+    first = tmp_path / "a.txt"
+    first.write_text("abc")
+    os.link(first, tmp_path / "b.txt")
+    (tmp_path / "c.txt").write_text("de")
+    result = sizes.measure(str(tmp_path), cutoff=None)
+    assert result.hardlinks == 1
+    assert result.shared_bytes == 3
+    assert result.exclusive_bytes == 2

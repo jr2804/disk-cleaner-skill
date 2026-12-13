@@ -25,6 +25,10 @@ from fnmatch import fnmatch
 IS_WINDOWS = sys.platform == "win32"
 _REPARSE_POINT = 0x400
 _INVALID_SIZE = 0xFFFFFFFF
+_FILE_ATTRIBUTE_COMPRESSED = 0x800
+_FILE_ATTRIBUTE_SPARSE_FILE = 0x200
+# Virtual-disk and image formats that are often sparse or compressed.
+_SPARSE_PRONE = frozenset({".vhdx", ".avhdx", ".vhd", ".vmdk", ".qcow2", ".vdi", ".dmg", ".img", ".iso", ".wim", ".esd"})
 _kernel32 = None
 
 
@@ -53,6 +57,24 @@ def allocated_size(path: str, st: os.stat_result) -> int:
     return blocks * 512 if blocks is not None else st.st_size
 
 
+def file_size(path: str, st: os.stat_result, allocated: bool) -> int:
+    """Bytes on disk, or the logical size where the two are known to be equal.
+
+    On Windows the exact on-disk size costs one extra open per file (about four
+    times the walk time). It is only asked for when the file is compressed or
+    sparse or has a format that often is; every other file is taken at its
+    logical size.
+    """
+    if not allocated:
+        return st.st_size
+    if not IS_WINDOWS:
+        return allocated_size(path, st)
+    attributes = getattr(st, "st_file_attributes", 0)
+    if attributes & (_FILE_ATTRIBUTE_COMPRESSED | _FILE_ATTRIBUTE_SPARSE_FILE) or os.path.splitext(path)[1].lower() in _SPARSE_PRONE:
+        return allocated_size(path, st)
+    return st.st_size
+
+
 def is_link(entry: os.DirEntry[str], st: os.stat_result) -> bool:
     """True for symlinks, junctions, mount points and cloud placeholders."""
     if entry.is_symlink():
@@ -60,6 +82,16 @@ def is_link(entry: os.DirEntry[str], st: os.stat_result) -> bool:
     if IS_WINDOWS:
         return bool(getattr(st, "st_file_attributes", 0) & _REPARSE_POINT)
     return False
+
+
+def entry_stat(entry: os.DirEntry[str]) -> os.stat_result:
+    """Stat without following links, with a real hard-link count.
+
+    On Windows ``DirEntry.stat()`` reports ``st_nlink``, ``st_ino`` and ``st_dev``
+    as zero, which would hide every hard link; ``os.lstat`` is both correct and
+    faster there. On POSIX the directory entry already carries the truth.
+    """
+    return os.lstat(entry.path) if IS_WINDOWS else entry_stat(entry)
 
 
 def last_touch(st: os.stat_result) -> float:
@@ -80,7 +112,13 @@ class Measure:
     denied: int = 0
     links: int = 0
     hardlinks: int = 0
+    shared_bytes: int = 0
     partial: bool = False
+
+    @property
+    def exclusive_bytes(self) -> int:
+        """Bytes deleting the tree really frees: files that no other name shares."""
+        return self.bytes - self.shared_bytes
 
     def track(self, mtime: float) -> None:
         """Record a file modification time in the oldest/newest window."""
@@ -108,9 +146,11 @@ def _add_file(
             result.hardlinks += 1
             return
         seen.add(key)
-    size = allocated_size(path, st) if allocated else st.st_size
+    size = file_size(path, st, allocated)
     result.files += 1
     result.bytes += size
+    if st.st_nlink > 1:
+        result.shared_bytes += size
     result.track(st.st_mtime)
     if cutoff is None or last_touch(st) < cutoff:
         result.eligible_files += 1
@@ -158,7 +198,7 @@ def measure(
             with os.scandir(current) as entries:
                 for entry in entries:
                     try:
-                        entry_st = entry.stat(follow_symlinks=False)
+                        entry_st = entry_stat(entry)
                     except OSError:
                         result.denied += 1
                         continue
@@ -271,7 +311,7 @@ def walk_tree(
             frame[4] = iter(())
             continue
         try:
-            st = entry.stat(follow_symlinks=False)
+            st = entry_stat(entry)
         except OSError:
             tree.denied += 1
             continue
@@ -294,7 +334,7 @@ def walk_tree(
             if key in seen:
                 continue
             seen.add(key)
-        size = allocated_size(entry.path, st) if allocated else st.st_size
+        size = file_size(entry.path, st, allocated)
         frame[2] = int(frame[2]) + size  # type: ignore[arg-type]
         frame[3] = int(frame[3]) + 1  # type: ignore[arg-type]
         if size >= big_file_size:
