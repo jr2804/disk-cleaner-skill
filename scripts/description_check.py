@@ -64,11 +64,7 @@ def build_request(root: Path) -> dict:
                     "the user …', or equivalent wording that lets an agent tell "
                     "the description applies to its current job)."
                 ),
-                "false": (
-                    "The description only names the skill's subject or "
-                    "capabilities, with no situation in which an agent should "
-                    "reach for it."
-                ),
+                "false": ("The description only names the skill's subject or capabilities, with no situation in which an agent should reach for it."),
             },
         }
     return {
@@ -90,8 +86,7 @@ def send_request(payload: dict) -> dict:
     api_key = os.environ.get("TYPESAFE_API_KEY")
     if not api_key:
         print(
-            "skills-description-check: TYPESAFE_API_KEY is not set; "
-            "export it to run this check",
+            "skills-description-check: TYPESAFE_API_KEY is not set; export it to run this check",
             file=sys.stderr,
         )
         raise SystemExit(2)
@@ -130,9 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     response = send_request(payload)
     failures = 0
     reviews = 0
-    for skill, question_id in zip(
-        [s["name"] for s in payload["state"]["skills"]], payload["questions"], strict=True
-    ):
+    for skill, question_id in zip([s["name"] for s in payload["state"]["skills"]], payload["questions"], strict=True):
         answer = response.get("answers", {}).get(question_id, {})
         probability = float(answer.get("noul", 0.5))
         if probability >= PASS_THRESHOLD:
@@ -147,13 +140,9 @@ def main(argv: list[str] | None = None) -> int:
 
     failed = failures > 0 or (args.strict and reviews > 0)
     if failed:
-        print(
-            f"skills-description-check: {failures} fail(s), {reviews} review(s)"
-        )
+        print(f"skills-description-check: {failures} fail(s), {reviews} review(s)")
         return 1
-    print(
-        f"skills-description-check: ok ({failures} fail(s), {reviews} review(s))"
-    )
+    print(f"skills-description-check: ok ({failures} fail(s), {reviews} review(s))")
     return 0
 
 
