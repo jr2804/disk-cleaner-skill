@@ -1628,11 +1628,15 @@ def expand(rule: Rule, drives: list[str] | None = None) -> list[str]:
 
 
 def rule_paths(rule: Rule, drives: list[str] | None = None) -> list[str]:
-    """Expanded paths of a rule without duplicates (case-insensitive on Windows)."""
+    """Expanded paths of a rule without duplicates.
+
+    The key is the resolved path, so a folder reached through an 8.3 short name
+    (``%TEMP%``) and through its long name (``%LOCALAPPDATA%\\Temp``) counts once.
+    """
     unique: list[str] = []
     seen: set[str] = set()
     for path in expand(rule, drives):
-        key = os.path.normcase(os.path.abspath(path))
+        key = os.path.normcase(os.path.realpath(os.path.abspath(path)))
         if key not in seen:
             seen.add(key)
             unique.append(path)
