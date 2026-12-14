@@ -25,11 +25,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import shlex
 import shutil
 import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
 
 from dclean import sysinfo, text
 
@@ -484,7 +484,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"run this yourself ({channel}): {command}")
             return 0
         print(f"running: {command}")
-        return subprocess.run(command, shell=True, check=False).returncode  # noqa: S602
+        return subprocess.run(shlex.split(command), check=False).returncode
 
     reports = [inspect(tool) for tool in TOOLS]
     if args.json:

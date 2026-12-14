@@ -84,20 +84,16 @@ def _items_table(items: list[dict[str, Any]]) -> str:
             notes.append("no manifest")
         if item.get("denied"):
             notes.append(f"{item['denied']} unreadable")
+        item_id = _cell(item.get("id"))
+        tier = _cell(item.get("tier"))
+        size_attr = size if size is not None else total
         rows.append(
-            "<tr><td><input type='checkbox' data-tier='{tier}' data-bytes='{size}' id='{id}'></td>"
-            "<td><label for='{id}'><code>{id}</code> {_title}</label><br><span class='muted'>{what}</span></td>"
-            "<td class='num'>{total}</td><td class='num'>{eligible}</td><td>{cost}</td><td>{notes}</td></tr>".format(
-                tier=_cell(item.get("tier")),
-                size=size if size is not None else total,
-                id=_cell(item.get("id")),
-                _title=_cell(item.get("title")),
-                what=_cell(item.get("what")),
-                total=text.human(total),
-                eligible=text.human(size) if size is not None else "-",
-                cost=_cell(item.get("cost")),
-                notes=_cell("; ".join(notes)),
-            )
+            f"<tr><td><input type='checkbox' data-tier='{tier}' data-bytes='{size_attr}' id='{item_id}'></td>"
+            f"<td><label for='{item_id}'><code>{item_id}</code> {_cell(item.get('title'))}</label><br>"
+            f"<span class='muted'>{_cell(item.get('what'))}</span></td>"
+            f"<td class='num'>{text.human(total)}</td>"
+            f"<td class='num'>{text.human(size) if size is not None else '-'}</td>"
+            f"<td>{_cell(item.get('cost'))}</td><td>{_cell('; '.join(notes))}</td></tr>"
         )
     return "<table><tr><th></th><th>item</th><th>size</th><th>eligible</th><th>cost</th><th>notes</th></tr>" + "".join(rows) + "</table>"
 
@@ -156,10 +152,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", required=True, help="HTML file to write")
     args = parser.parse_args(argv)
     plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(plan), encoding="utf-8")
-    print(f"report written to {out}")
+    out_file = Path(args.out)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(render(plan), encoding="utf-8")
+    print(f"report written to {out_file}")
     return 0
 
 

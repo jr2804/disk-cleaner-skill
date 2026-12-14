@@ -200,12 +200,12 @@ def _local_source_paths(entry: Any, path: Path, root: Path) -> list[Path]:
             continue
         if not isinstance(locator, str) or is_remote_source(locator):
             continue
-        resolved = Path(locator).expanduser()
-        if not resolved.is_absolute():
-            resolved = path.parent / resolved
-        resolved = resolved.resolve()
-        if resolved.is_dir() and resolved.is_relative_to(root.resolve()):
-            directories.append(resolved)
+        resolved_dir = Path(locator).expanduser()
+        if not resolved_dir.is_absolute():
+            resolved_dir = path.parent / resolved_dir
+        resolved_dir = resolved_dir.resolve()
+        if resolved_dir.is_dir() and resolved_dir.is_relative_to(root.resolve()):
+            directories.append(resolved_dir)
     return directories
 
 
@@ -264,19 +264,19 @@ def _check_source(name: str, source: Any, path: Path, root: Path) -> list[Issue]
         issues.append(Issue(ERROR, f"skillset {name!r}: {locator!r} is a local path and cannot pin a ref", path))
         return issues
 
-    resolved = Path(locator).expanduser()
-    if not resolved.is_absolute():
-        resolved = path.parent / resolved
-    resolved = resolved.resolve()
-    if not resolved.is_relative_to(root.resolve()):
+    resolved_dir = Path(locator).expanduser()
+    if not resolved_dir.is_absolute():
+        resolved_dir = path.parent / resolved_dir
+    resolved_dir = resolved_dir.resolve()
+    if not resolved_dir.is_relative_to(root.resolve()):
         issues.append(Issue(ERROR, f"skillset {name!r}: source {locator!r} is outside the repository", path))
         return issues
-    if not resolved.exists():
+    if not resolved_dir.exists():
         if not optional:
             issues.append(Issue(ERROR, f"skillset {name!r}: source {locator!r} does not exist", path))
         return issues
-    if resolved.is_dir():
-        visible, _, _ = scan_skill_tree(resolved)
+    if resolved_dir.is_dir():
+        visible, _, _ = scan_skill_tree(resolved_dir)
         if not visible:
             issues.append(Issue(WARNING, f"skillset {name!r}: source {locator!r} holds no SKILL.md", path))
     return issues

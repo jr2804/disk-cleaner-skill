@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import functools
 import os
 import platform
 import shutil
@@ -153,9 +154,6 @@ def free_bytes(path: str) -> int | None:
         return None
 
 
-_process_cache: set[str] | None = None
-
-
 def _windows_processes() -> set[str]:
     out = subprocess.run(
         ["tasklist", "/FO", "CSV", "/NH"],
@@ -195,22 +193,21 @@ def _macos_processes() -> set[str]:
     return {os.path.basename(line.strip()).lower() for line in out.splitlines() if line.strip()}
 
 
-def running_processes() -> set[str]:
-    """Lower-cased executable names of the running processes (cached)."""
-    global _process_cache
-    if _process_cache is None:
-        try:
-            if IS_WINDOWS:
-                _process_cache = _windows_processes()
-            elif IS_LINUX:
-                _process_cache = _linux_processes()
-            elif IS_MACOS:
-                _process_cache = _macos_processes()
-            else:
-                _process_cache = set()
-        except (OSError, subprocess.SubprocessError):
-            _process_cache = set()
-    return _process_cache
+@functools.cache
+def running_processes() -> frozenset[str]:
+    """Lower-cased executable names of the running processes (cached for the process)."""
+    try:
+        if IS_WINDOWS:
+            names = _windows_processes()
+        elif IS_LINUX:
+            names = _linux_processes()
+        elif IS_MACOS:
+            names = _macos_processes()
+        else:
+            names = set()
+    except (OSError, subprocess.SubprocessError):
+        names = set()
+    return frozenset(names)
 
 
 def process_running(names: tuple[str, ...]) -> list[str]:

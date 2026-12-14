@@ -27,7 +27,7 @@ Strict = Annotated[
     ),
 ]
 
-Destination = Annotated[
+DestinationDir = Annotated[
     Path,
     Parameter(
         name="--destination",

@@ -431,9 +431,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
         "warnings": warnings,
         "elapsed_seconds": round(time.time() - started, 1),
     }
-    out = Path(args.out) if args.out else state_dir() / "scan.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(text.dumps(plan), encoding="utf-8")
+    out_file = Path(args.out) if args.out else state_dir() / "scan.json"
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(text.dumps(plan), encoding="utf-8")
 
     if args.json:
         print(text.dumps(plan))
@@ -478,7 +478,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     blocked = [item["id"] for item in items if item.get("needs_elevation")]
     if blocked:
         print(f"note: {len(blocked)} item(s) need an elevated scan for real sizes: {', '.join(blocked)}")
-    print(f"plan written to {out}")
+    print(f"plan written to {out_file}")
     return 0
 
 

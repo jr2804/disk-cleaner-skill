@@ -14,6 +14,7 @@ Rules the measurements follow (each one is a way numbers usually lie):
 from __future__ import annotations
 
 import ctypes
+import functools
 import os
 import stat
 import sys
@@ -29,18 +30,17 @@ _FILE_ATTRIBUTE_COMPRESSED = 0x800
 _FILE_ATTRIBUTE_SPARSE_FILE = 0x200
 # Virtual-disk and image formats that are often sparse or compressed.
 _SPARSE_PRONE = frozenset({".vhdx", ".avhdx", ".vhd", ".vmdk", ".qcow2", ".vdi", ".dmg", ".img", ".iso", ".wim", ".esd"})
-_kernel32 = None
 
 
+@functools.cache
 def _kernel() -> object | None:
-    """Return a kernel32 handle that keeps the last error for `get_last_error`."""
-    global _kernel32
-    if _kernel32 is None and IS_WINDOWS:
-        handle = ctypes.WinDLL("kernel32", use_last_error=True)
-        handle.GetCompressedFileSizeW.argtypes = [ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_ulong)]
-        handle.GetCompressedFileSizeW.restype = ctypes.c_ulong
-        _kernel32 = handle
-    return _kernel32
+    """Return a kernel32 handle that keeps the last error for `get_last_error` (cached)."""
+    if not IS_WINDOWS:
+        return None
+    handle = ctypes.WinDLL("kernel32", use_last_error=True)
+    handle.GetCompressedFileSizeW.argtypes = [ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_ulong)]
+    handle.GetCompressedFileSizeW.restype = ctypes.c_ulong
+    return handle
 
 
 def allocated_size(path: str, st: os.stat_result) -> int:

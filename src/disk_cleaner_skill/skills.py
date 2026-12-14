@@ -407,9 +407,9 @@ def repository_root(start: Path | None = None) -> Path:
     """
     if start is not None:
         return start.resolve()
-    current = Path(__file__).resolve()
-    for candidate in (current, *current.parents):
+    current_file = Path(__file__).resolve()
+    for candidate in (current_file, *current_file.parents):
         if (candidate / "pyproject.toml").is_file():
             return candidate
-    fallback = Path(__file__).resolve().parent
-    return fallback.parent if fallback.parent.name == "src" else fallback
+    fallback_dir = Path(__file__).resolve().parent
+    return fallback_dir.parent if fallback_dir.parent.name == "src" else fallback_dir

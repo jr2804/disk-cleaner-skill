@@ -37,9 +37,9 @@ def validate_skills(*, root: args.Root = None, strict: args.Strict = False) -> N
     print("All skills are valid.")
 
 
-def bundle_skills(*, destination: args.Destination = Path("dist"), root: args.Root = None) -> None:
+def bundle_skills(*, destination_dir: args.DestinationDir = Path("dist"), root: args.Root = None) -> None:
     """Bundle every skill into distributable zip archives."""
-    bundles = bundle_all(Path(destination), root)
+    bundles = bundle_all(Path(destination_dir), root)
     if not bundles:
         print("No skills found under skills/; nothing to bundle.")
         raise SystemExit(1)

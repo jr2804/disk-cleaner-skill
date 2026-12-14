@@ -21,6 +21,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -89,6 +90,9 @@ def send_request(payload: dict) -> dict:
             "skills-description-check: TYPESAFE_API_KEY is not set; export it to run this check",
             file=sys.stderr,
         )
+        raise SystemExit(2)
+    if urllib.parse.urlparse(API_URL).scheme != "https":
+        print(f"skills-description-check: refusing a non-https endpoint: {API_URL}", file=sys.stderr)
         raise SystemExit(2)
     request = urllib.request.Request(
         API_URL,
