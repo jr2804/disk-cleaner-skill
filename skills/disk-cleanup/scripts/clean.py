@@ -105,7 +105,11 @@ def _cutoff(rule: catalogue.Rule, args: argparse.Namespace, ctx: Context) -> flo
 
 
 def resolve_native(argv: tuple[str, ...]) -> list[str] | None:
-    """Resolve a native command to an executable argv, or `None` when unavailable."""
+    """Resolve a native command to an executable argv, or `None` when unavailable.
+
+    A tool that is not on ``PATH`` is still available when mise manages it, so
+    mise is the second attempt before the command counts as missing.
+    """
     if argv[0] == "{PYTHON}":
         rest = list(argv[3:])
         if subprocess.run([sys.executable, "-m", "pip", "--version"], capture_output=True, check=False).returncode == 0:
@@ -113,7 +117,10 @@ def resolve_native(argv: tuple[str, ...]) -> list[str] | None:
         pip = shutil.which("pip") or shutil.which("pip3")
         return [pip, *rest] if pip else None
     executable = shutil.which(argv[0])
-    return [executable, *argv[1:]] if executable else None
+    if executable:
+        return [executable, *argv[1:]]
+    mise = shutil.which("mise")
+    return [mise, "exec", "--", *argv] if mise else None
 
 
 def run_native(argv: list[str]) -> tuple[int, str]:
@@ -271,8 +278,8 @@ def _trash_macos(path: str) -> str | None:
 
 
 def _trash_xdg(path: str) -> str | None:
-    trash = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "Trash"
-    files_dir, info_dir = trash / "files", trash / "info"
+    trash_dir = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "Trash"
+    files_dir, info_dir = trash_dir / "files", trash_dir / "info"
     try:
         files_dir.mkdir(parents=True, exist_ok=True)
         info_dir.mkdir(parents=True, exist_ok=True)

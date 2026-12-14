@@ -13,7 +13,8 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from dclean import everything, rules as catalogue, safety, sizes, sysinfo, text
+from dclean import everything, safety, sizes, sysinfo, text
+from dclean import rules as catalogue
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS = SKILL_DIR / "scripts"
@@ -234,3 +235,37 @@ def test_venv_index_sample_splits_by_large_files(tmp_path: Path, monkeypatch: py
     assert counts["sampled"] == 2
     assert (counts["copied"], counts["hardlinked"], counts["bytes"]) == (4500, 1500, 6000)
     assert venvs.inspect(str(venv), 6000, None, full=False, sample=100, deadline=None).verdict == "hardlink"
+
+
+def test_rule_paths_counts_one_folder_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The temp rule reaches one folder through two aliases."""
+    shared_dir = tmp_path / "AppData" / "Local" / "Temp"
+    shared_dir.mkdir(parents=True)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "AppData" / "Local"))
+    monkeypatch.setenv("TEMP", str(shared_dir))
+    rule = catalogue.rule_by_id("win.user-temp")
+    assert rule is not None
+    assert catalogue.rule_paths(rule) == [str(shared_dir)]
+
+
+def test_native_commands_fall_back_to_mise(monkeypatch: pytest.MonkeyPatch) -> None:
+    clean = _load("clean")
+    monkeypatch.setattr(clean.shutil, "which", lambda name: "C:/tools/mise.exe" if name == "mise" else None)
+    assert clean.resolve_native(("npm", "cache", "verify")) == ["C:/tools/mise.exe", "exec", "--", "npm", "cache", "verify"]
+    monkeypatch.setattr(clean.shutil, "which", lambda name: None)
+    assert clean.resolve_native(("npm", "cache", "verify")) is None
+
+
+def test_venv_interpreter_missing_and_recreate_gate(tmp_path: Path) -> None:
+    venvs = _load("venvs")
+    venv = tmp_path / ".venv"
+    (venv / "Lib" / "site-packages").mkdir(parents=True)
+    (venv / "pyvenv.cfg").write_text("home = C:\\gone\\python\nuv = 0.9.25\n", encoding="utf-8")
+    (tmp_path / "uv.lock").write_text("", encoding="utf-8")
+    assert venvs.interpreter_missing(str(venv))
+    env = venvs.inspect(str(venv), None, None, full=True, sample=10, deadline=None)
+    assert env.broken and env.has_lock
+    assert venvs.apply(env, execute=False) == "skipped: its interpreter is gone (pass --recreate to rebuild it)"
+    env.recreate = True
+    assert "would delete the environment" in venvs.apply(env, execute=False)
+    assert venv.is_dir(), "a dry-run must not remove anything"
