@@ -1,0 +1,12 @@
+[project]
+name = "dclean"
+version = "0.0.0"
+description = "Shared helpers of the disk-cleanup skill scripts; installed from this directory by PEP 723 metadata"
+requires-python = ">=3.13"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["dclean"]
