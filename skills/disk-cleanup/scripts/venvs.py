@@ -14,6 +14,9 @@ change files that are already installed; the reinstall does. Symlinks are only
 used across volumes: uv discourages them because the environment then depends
 on the cache and ``uv cache clean`` breaks it.
 
+An environment whose base interpreter no longer exists cannot be re-linked; with
+``--recreate`` it is deleted and rebuilt from its lockfile instead.
+
 By default an environment is judged from its largest files that the Everything
 index knows and scaled with the index size; ``--full`` walks every file.
 
@@ -216,6 +219,16 @@ def judge(counts: dict[str, int], made_by_uv: bool, *, cache_same_volume: bool |
     return "hardlink", "copies although the cache is on this volume: re-linking to hard links frees about the copied amount"
 
 
+def interpreter_missing(venv: str) -> bool:
+    """True when the base interpreter a ``pyvenv.cfg`` points at no longer exists."""
+    try:
+        pairs = [line.split("=", 1) for line in Path(venv, "pyvenv.cfg").read_text(encoding="utf-8").splitlines() if "=" in line]
+    except OSError:
+        return False
+    home = next((value.strip() for key, value in pairs if key.strip() == "home"), "")
+    return bool(home) and not os.path.isdir(home)
+
+
 def creator(venv: str) -> str:
     """Who made the environment, from ``pyvenv.cfg``."""
     try:
@@ -274,6 +287,8 @@ class Env:
     verdict: str = "-"
     advice: str = ""
     sampled: bool = False
+    broken: bool = False
+    recreate: bool = False
 
     @property
     def made_by_uv(self) -> bool:
@@ -320,7 +335,7 @@ def inspect(path: str, index_size: int | None, cache: str | None, *, full: bool,
     from the largest indexed files, or from a spread of files when the index
     knows none. A full walk that hits its time budget is scaled the same way.
     """
-    env = Env("-", path, os.path.dirname(path), creator(path))
+    env = Env("-", path, os.path.dirname(path), creator(path), broken=interpreter_missing(path))
     if index_size and not full:
         env.counts = index_sample_counts(path, index_size, sample)
         if env.counts["sampled"] == 0:
@@ -338,28 +353,75 @@ def inspect(path: str, index_size: int | None, cache: str | None, *, full: bool,
 
 
 def apply(env: Env, execute: bool) -> str:
-    """Re-link one environment; returns what happened."""
+    """Re-link one environment; returns what happened.
+
+    An environment whose base interpreter no longer exists cannot be re-linked:
+    it is recreated from its lockfile when ``--recreate`` was given, and only
+    then. The environment directory is the only thing removed.
+    """
     if not shutil.which("uv"):
         return "skipped: uv is not installed"
     if not env.made_by_uv:
         return "skipped: not made by uv"
     if not env.has_lock:
-        return "skipped: no uv.lock next to the environment (--frozen needs one)"
+        return "skipped: no uv.lock next to the environment (recreating needs one)"
+    if env.broken:
+        if not env.recreate:
+            return "skipped: its interpreter is gone (pass --recreate to rebuild it)"
+        if not execute:
+            return "would delete the environment and run uv sync --frozen --link-mode hardlink"
+        try:
+            shutil.rmtree(env.path, onexc=_on_rm_error)
+        except OSError as exc:
+            return f"failed: cannot remove the dead environment: {exc}"
+        return _run_sync(env, "hardlink", recreate=True)
     if env.verdict not in ("hardlink", "symlink"):
         return "skipped: nothing to re-link"
     if env.verdict == "symlink" and not symlink_possible():
         return "skipped: this user may not create symlinks (enable Developer Mode or run elevated)"
-    command = [*env.command.split(), *([] if execute else ["--dry-run"])]
+    return _run_sync(env, "symlink" if env.verdict == "symlink" else "hardlink", recreate=False)
+
+
+def _on_rm_error(func: object, path: str, exc_info: object) -> None:
+    """Retry a read-only file removal with its write bit set (Windows)."""
     try:
-        done = subprocess.run(command, cwd=env.project, capture_output=True, text=True, timeout=3600, check=False)
+        os.chmod(path, stat.S_IWRITE)
+        Path(path).unlink()
+    except OSError:
+        pass
+
+
+def _run_sync(env: Env, mode: str, *, recreate: bool) -> str:
+    """Run ``uv sync`` for one environment and report the copied bytes after it."""
+    command = ["uv", "sync", "--frozen", "--link-mode", mode, *([] if recreate else ["--reinstall"])]
+    try:
+        done = subprocess.run(command, cwd=env.project, capture_output=True, text=True, timeout=1800, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         return f"failed: {exc}"
     tail = " ".join((done.stdout + done.stderr).split())[-200:]
-    if done.returncode != 0 or not execute:
-        return f"{'dry-run' if done.returncode == 0 else 'failed'} (exit {done.returncode}): {tail}"
+    if done.returncode != 0:
+        return f"failed (exit {done.returncode}): {tail}"
     after = classify(env.path)
     freed = env.counts["copied"] - after["copied"]
-    return f"re-linked: copied {text.human(env.counts['copied'])} -> {text.human(after['copied'])}, about {text.human(freed)} no longer duplicated"
+    verb = "recreated" if recreate else "re-linked"
+    return f"{verb}: copied {text.human(env.counts['copied'])} -> {text.human(after['copied'])}, about {text.human(freed)} no longer duplicated"
+
+
+def _select(envs: list[Env], wanted: list[str]) -> set[str]:
+    """Resolve ``--apply`` values: ids, or the states ``broken`` and ``copies``.
+
+    Selecting by state keeps an approval stable while ids, which follow the
+    size order, move between runs.
+    """
+    chosen: set[str] = set()
+    for value in wanted:
+        if value == "broken":
+            chosen.update(env.id for env in envs if env.broken)
+        elif value == "copies":
+            chosen.update(env.id for env in envs if not env.broken and env.verdict in ("hardlink", "symlink"))
+        else:
+            chosen.add(value)
+    return chosen
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -373,7 +435,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-size", type=text.parse_size, default=50 * 1000 * 1000, metavar="SIZE", help="hide and skip smaller environments (default 50MB)")
     parser.add_argument("--limit", type=int, default=40, metavar="N", help="rows in the table (default 40)")
     parser.add_argument("--max-seconds", type=int, default=120, metavar="N", help="time budget per environment for --full (default 120, 0 = unlimited)")
-    parser.add_argument("--apply", nargs="*", default=[], metavar="ID", help="re-link these environments (dry-run unless --execute)")
+    parser.add_argument(
+        "--apply", nargs="*", default=[], metavar="ID", help="re-link these environments: ids, or 'broken' / 'copies' (dry-run unless --execute)"
+    )
+    parser.add_argument("--recreate", action="store_true", help="rebuild applied environments whose interpreter is gone")
     parser.add_argument("--execute", action="store_true", help="really run uv sync --reinstall")
     parser.add_argument("--json", action="store_true", help="print JSON instead of tables")
     args = parser.parse_args(argv)
@@ -394,7 +459,9 @@ def main(argv: list[str] | None = None) -> int:
     envs.sort(key=lambda env: -env.counts["copied"])
     for index, env in enumerate(envs, start=1):
         env.id = f"venv-{index:03d}"
-    results = {env.id: apply(env, args.execute) for env in envs if env.id in args.apply}
+        env.recreate = args.recreate
+    selected = _select(envs, args.apply)
+    results = {env.id: apply(env, args.execute) for env in envs if env.id in selected}
 
     if args.json:
         records = [{**env.__dict__, "has_lock": env.has_lock, "command": env.command} for env in envs]
@@ -420,11 +487,20 @@ def main(argv: list[str] | None = None) -> int:
     print(f"deleting every environment would free about {text.human(total_copied)}; re-linking the uv copies could free about {text.human(relinkable)}")
     if any(env.verdict == "symlink" for env in envs):
         print("uv discourages symlinks: the environment then depends on the cache and 'uv cache clean' breaks it.")
+    broken = [env for env in envs if env.broken]
+    if broken:
+        copied = sum(env.counts["copied"] for env in broken)
+        print(
+            f"note: {len(broken)} environment(s) point at an interpreter that is gone ({text.human(copied)} of copies); "
+            "--apply <id> --recreate recreates them from their lockfile"
+        )
     if any(env.sampled for env in envs):
         print(f"note: numbers are estimated from up to {args.sample} large files per environment and the index size; --full walks every file")
     for env in envs:
         if env.id in results:
             print(f"  {env.id}: {results[env.id]}")
+    if args.apply:
+        print(f"applied {len(results)} of {len(envs)} environment(s)")
     if args.apply and not args.execute:
         print("dry-run only; repeat with --execute to re-link the approved environments")
     return 0
