@@ -14,8 +14,11 @@ Linux and macOS supported.
   skill and shadows everything below it, and skill names are unique across the
   whole repository.
 - Keep skills portable: no imports of `disk_cleaner_skill`, scripts use PEP 723
-  inline metadata and run with `uv run`. Lean tests live inside the skill
-  directory (`tests/`) and are collected by the repository suite.
+  inline metadata and run with `uv run`. Shared helpers live in a package beside
+  the scripts and are installed from there through the script metadata
+  (`dependencies = ["dclean"]`, `[tool.uv.sources]`), never through `sys.path`.
+  Lean tests live inside the skill directory (`tests/`) and are collected by the
+  repository suite.
 - No version fields in skill frontmatter: releases are git tags.
 - Before claiming a skill change is done: `mise run skills-validate-strict`,
   `mise run skills-check` (independent linter; warnings are advisory),
@@ -116,8 +119,10 @@ change. Summary:
 
 _Always-injected_ — keep minimal. Everything else → `.agents/` files.
 
-- Skill scripts are portable: standard library only, PEP 723 metadata, run with
-  `uv run`, and never an import of `disk_cleaner_skill` — the validator rejects it.
+- Skill scripts are portable PEP 723 entry points: `uv run` from the skill
+  directory, no `sys.path` writes, and never an import of `disk_cleaner_skill` —
+  the validator rejects it. The shared helper package `dclean` is declared in the
+  script metadata and installed from `skills/disk-cleanup/scripts`.
 - A skill change is done when `mise run skills-validate-strict`, `mise run
   skills-check`, `uv run pytest` and a `CHANGELOG.md` entry under `Unreleased`
   all pass. `mise test` caches on `src/**` and `tests/**` and therefore skips
@@ -130,7 +135,7 @@ _Always-injected_ — keep minimal. Everything else → `.agents/` files.
   `skills/disk-cleanup/scripts/dclean/` behind an explicit approval, never in a
   scan, a report or a test.
 - Do not run `ruff check --fix` over `skills/*/tests`: with this `ruff.toml` the
-  unsafe E402 fix moves imports above `sys.path.insert` and breaks collection.
+  unsafe E402 fix rewrites imports that follow module-level code.
   `ruff format` is safe.
 - Generated paths stay out of git: `dist/`, `htmlcov/`, `coverage.xml`,
   `.coverage`, `.agents/plans/`.

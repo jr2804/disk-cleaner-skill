@@ -13,14 +13,11 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from dclean import everything, rules as catalogue, safety, sizes, sysinfo, text
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS = SKILL_DIR / "scripts"
 SCRIPT_NAMES = ("scan.py", "clean.py", "debloat.py", "report.py", "toolcheck.py", "venvs.py")
-sys.path.insert(0, str(SCRIPTS))
-
-from dclean import everything, safety, sizes, sysinfo, text  # noqa: E402
-from dclean import rules as catalogue  # noqa: E402
 
 
 def _load(name: str) -> ModuleType:
@@ -56,9 +53,12 @@ def test_script_answers_help(name: str, capsys: pytest.CaptureFixture[str]) -> N
 
 @pytest.mark.parametrize("name", SCRIPT_NAMES)
 def test_script_is_portable(name: str) -> None:
+    """Every script is a PEP 723 entry point that installs the local dclean package."""
     source = (SCRIPTS / name).read_text(encoding="utf-8")
     assert "# /// script" in source
-    assert "# dependencies = []" in source
+    assert '# dependencies = ["dclean"]' in source
+    assert '# dclean = { path = ".", editable = true }' in source
+    assert "sys.path" not in source
     assert "disk_cleaner_skill" not in source
 
 

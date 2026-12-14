@@ -44,7 +44,9 @@ so large" to `venvs.py`.
 
 ## Scripts
 
-Run every script with `uv run` from this skill directory. All are standard library only.
+Run every script with `uv run` from this skill directory. Each is a PEP 723 entry
+point; the shared `dclean` helper package sits in `scripts/` and is installed from
+there by the metadata, so no third-party download is needed.
 
 | script         | purpose                                                   | never                                                      |
 | -------------- | --------------------------------------------------------- | ---------------------------------------------------------- |

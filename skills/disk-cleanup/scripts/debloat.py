@@ -15,7 +15,10 @@ Examples:
 
 # /// script
 # requires-python = ">=3.13"
-# dependencies = []
+# dependencies = ["dclean"]
+#
+# [tool.uv.sources]
+# dclean = { path = ".", editable = true }
 # ///
 
 from __future__ import annotations
@@ -29,9 +32,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from dclean import sizes, sysinfo, text  # noqa: E402
+from dclean import sizes, sysinfo, text
 
 KEEP_PREFIXES = (
     "Microsoft.DesktopAppInstaller",

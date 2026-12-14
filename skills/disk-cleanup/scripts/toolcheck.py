@@ -15,7 +15,10 @@ Examples:
 
 # /// script
 # requires-python = ">=3.13"
-# dependencies = []
+# dependencies = ["dclean"]
+#
+# [tool.uv.sources]
+# dclean = { path = ".", editable = true }
 # ///
 
 from __future__ import annotations
@@ -28,9 +31,7 @@ import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from dclean import sysinfo, text  # noqa: E402
+from dclean import sysinfo, text
 
 CHANNELS = ("mise", "uv", "npx", "go", "cargo", "winget", "scoop", "choco", "brew", "apt", "dnf", "pacman")
 UNPRIVILEGED = ("mise", "go", "cargo", "winget", "scoop")

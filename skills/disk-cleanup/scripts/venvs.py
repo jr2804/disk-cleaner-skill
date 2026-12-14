@@ -26,7 +26,10 @@ Examples:
 
 # /// script
 # requires-python = ">=3.13"
-# dependencies = []
+# dependencies = ["dclean"]
+#
+# [tool.uv.sources]
+# dclean = { path = ".", editable = true }
 # ///
 
 from __future__ import annotations
@@ -43,9 +46,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from dclean import everything, sizes, sysinfo, text  # noqa: E402
+from dclean import everything, sizes, sysinfo, text
 
 EVERYTHING_LIMIT = 400
 DEFAULT_SAMPLE = 1000

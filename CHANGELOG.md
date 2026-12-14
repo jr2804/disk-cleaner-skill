@@ -33,6 +33,12 @@ tag, newest first, and nothing under `Unreleased` that is already released.
 - `venvs.py` inventories Python environments by link mode (copied, hard-linked,
   symlinked) and re-links uv copies to hard links or, across volumes, symlinks.
 
+### Changed
+
+- Skill scripts install their shared `dclean` package from `skills/disk-cleanup/scripts`
+  through PEP 723 metadata instead of writing `sys.path`; the repository tests and
+  linters use the same editable package.
+
 ### Fixed
 
 - Skill archives list their files in the same order on every platform: the

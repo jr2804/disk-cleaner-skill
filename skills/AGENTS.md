@@ -38,6 +38,8 @@ Nothing under `skills/` may import disk_cleaner_skill, read repository config, o
 assume the project virtualenv exists.
 
 - Python scripts: PEP 723 inline metadata + `uv run`, standard library first.
+  Shared helpers ship as a package beside the scripts and are declared in the
+  metadata (`dependencies` + `[tool.uv.sources]`), never imported via `sys.path`.
 - Bundled assets stay small; installed skills are capped at 25 MiB / 1000 files.
 - Tests live inside the skill (`tests/`) and stay **lean**: they run with the
   repository suite, but they never ship in the archives. Cover structure and

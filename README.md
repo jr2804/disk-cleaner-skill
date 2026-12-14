@@ -41,8 +41,10 @@ npx skills add jr2804/disk-cleaner-skill --skill disk-cleanup   # install the sk
 uv run scripts/scan.py                                          # full scan, from the skill directory
 ```
 
-The six scripts are standard library only and run with `uv`; nothing is installed
-into the project.
+The six scripts are PEP 723 entry points that run with `uv`. Their shared helper
+package `dclean` sits next to them in `scripts/` and is installed from there by the
+script metadata, so a copied skill directory keeps working; no third-party
+dependencies are pulled from an index.
 
 | Script         | Purpose                                                        |
 | -------------- | -------------------------------------------------------------- |

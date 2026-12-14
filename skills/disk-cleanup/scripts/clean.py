@@ -16,7 +16,10 @@ Examples:
 
 # /// script
 # requires-python = ">=3.13"
-# dependencies = []
+# dependencies = ["dclean"]
+#
+# [tool.uv.sources]
+# dclean = { path = ".", editable = true }
 # ///
 
 from __future__ import annotations
@@ -36,9 +39,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from dclean import rules as catalogue  # noqa: E402
+from dclean import rules as catalogue
 from dclean import safety, sizes, sysinfo, text
 
 FO_DELETE = 3
